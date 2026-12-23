@@ -70,16 +70,19 @@ for (const [name, [bg, fg, font]] of Object.entries(themes))
   $('#themes').append(el('button', { textContent: name, style: `background:${bg};color:${fg};font-family:${font}`,
     onclick: () => { prefs.theme = name; apply() } }))
 
+let busy
 async function turn(dir) {
+  if (busy || !view?.renderer) return
+  busy = true
   if (prefs.turn === 'fade') view.style.opacity = 0
   await (dir < 0 ? view.prev() : view.next())
-  view.style.opacity = 1
+  view.style.opacity = 1; busy = false
 }
-const sheets = () => [$('#options'), $('#toc')]
+const sheets = () => [$('#pop'), $('#options'), $('#toc')]
 function tap(x) {
   if (sheets().some(s => !s.hidden)) return sheets().forEach(s => s.hidden = true)
-  if (x < innerWidth * .25) turn(-1)
-  else if (x > innerWidth * .75) turn(1)
+  if (x < innerWidth * .33) turn(-1)
+  else if (x > innerWidth * .67) turn(1)
   else { $('#reader').classList.toggle('show'); label() }
 }
 let location_
@@ -87,7 +90,7 @@ function label() {
   if (!location_) return
   const { fraction, location, cfi } = location_
   $('#num').textContent = `${location.current + 1} de ${location.total}`
-  $('#bar').value = fraction
+  $('#bar').value = fraction; $('#bar').style.setProperty('--p', fraction * 100 + '%')
   const r = view.renderer, left = Math.max(0, r.pages - 2 - r.page)
   $('#title').textContent = !$('#reader').classList.contains('show') || prefs.turn === 'scroll' ? current.title
     : left === 1 ? '1 página restante no capítulo' : `${left} páginas restantes no capítulo`
@@ -99,11 +102,11 @@ async function open(book) {
   $('#reader').classList.remove('show'); $('#title').textContent = book.title; $('#num').textContent = 'Abrindo…'
   view = document.createElement('foliate-view')
   $('#stage').replaceChildren(view)
-  view.addEventListener('load', ({ detail: { doc } }) => doc.addEventListener('click', e => {
+  view.addEventListener('load', ({ detail: { doc } }) => { listen(doc); doc.addEventListener('click', e => {
     if (e.target.closest('a[href]')) return
     const left = doc.defaultView.frameElement?.getBoundingClientRect().left || 0
     tap(((left + e.clientX) % innerWidth + innerWidth) % innerWidth)
-  }))
+  }) })
   view.addEventListener('relocate', ({ detail }) => {
     location_ = detail; label()
     Object.assign(current, { cfi: detail.cfi, fraction: detail.fraction }); save(current)
@@ -114,7 +117,8 @@ async function open(book) {
     view.renderer.setAttribute('margin', '0px')
     apply()
     book.opened = Date.now()
-    await view.init({ lastLocation: book.cfi, showTextStart: !book.cfi })
+    if (book.cfi) await view.init({ lastLocation: book.cfi })
+    else await view.goTo(0)
   } catch (err) { console.error(err); alert('Não consegui abrir este livro.'); close() }
 }
 function close() {
@@ -129,10 +133,14 @@ function toc(items = [], depth = 0) {
     onclick: () => { $('#toc').hidden = true; view.goTo(i.href) } }), ...toc(i.subitems || [], depth + 1)])
 }
 $('#close').onclick = close
-$('#menu').onclick = () => { $('#toc').hidden = true; $('#options').hidden = !$('#options').hidden }
+$('#menu').onclick = () => { const show = sheets().every(s => s.hidden); sheets().forEach(s => s.hidden = true); $('#pop').hidden = !show }
+$('#openOpt').onclick = () => { $('#pop').hidden = true; $('#options').hidden = false }
 $('[data-close]').onclick = () => $('#options').hidden = true
 $('#openToc').onclick = () => {
-  $('#options').hidden = true; $('#toc').replaceChildren(...toc(view.book.toc)); $('#toc').hidden = false
+  $('#pop').hidden = true; const x = el('button', { className: 'round', textContent: '✕', style: 'width:44px', onclick: () => $('#toc').hidden = true })
+  const page = el('small', { textContent: 'Página ' + $('#num').textContent })
+  const cover = el('button', { textContent: 'Capa', onclick: () => { $('#toc').hidden = true; view.goTo(0) } })
+  $('#toc').replaceChildren(el('div', { className: 'head' }, x, el('div', {}, current.title, page)), cover, ...toc(view.book.toc)); $('#toc').hidden = false
   $('#toc .on')?.scrollIntoView({ block: 'center' })
 }
 $('#smaller').onclick = () => { prefs.size = Math.max(13, prefs.size - 2); apply() }
@@ -140,4 +148,34 @@ $('#bigger').onclick = () => { prefs.size = Math.min(31, prefs.size + 2); apply(
 $('#turn').value = prefs.turn; $('#turn').onchange = e => { prefs.turn = e.target.value; apply() }
 $('#light').value = prefs.light; $('#light').oninput = e => { prefs.light = +e.target.value; apply() }
 $('#bar').onchange = e => view.goToFraction(+e.target.value)
+const paint = () => $('#light').style.setProperty('--p', (prefs.light - .3) / .7 * 100 + '%')
+$('#light').addEventListener('input', paint); paint()
+
+let acc = 0, locked = false, idle, startY
+const atEdge = d => d > 0 ? view.renderer.viewSize - view.renderer.end <= 2 : view.renderer.start <= 2
+function wheel(e) {
+  if (!view?.renderer || sheets().some(s => !s.hidden)) return
+  clearTimeout(idle); idle = setTimeout(() => { acc = 0; locked = false }, 220)
+  const scroll = prefs.turn === 'scroll'
+  const d = !scroll && Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+  if (scroll && !atEdge(d)) return void (acc = 0)
+  acc += d
+  if (!locked && Math.abs(acc) > (scroll ? 150 : 50)) { locked = true; turn(Math.sign(acc)); acc = 0 }
+}
+function key(e) {
+  if ($('#reader').hidden) return
+  const d = ['ArrowRight', 'PageDown', ' '].includes(e.key) ? 1 : ['ArrowLeft', 'PageUp'].includes(e.key) ? -1 : 0
+  if (d) { e.preventDefault(); turn(d) }
+}
+function listen(t) {
+  t.addEventListener('wheel', wheel, { passive: true })
+  t.addEventListener('keydown', key)
+  t.addEventListener('touchstart', e => startY = e.touches[0].screenY, { passive: true })
+  t.addEventListener('touchend', e => {
+    const d = startY - e.changedTouches[0].screenY
+    if (prefs.turn === 'scroll' && view?.renderer && Math.abs(d) > 60 && atEdge(d)) turn(Math.sign(d))
+  })
+}
+listen(document)
+$('#reader').addEventListener('click', e => { if (!e.target.closest('button,input,select,.sheet')) tap(e.clientX) })
 apply(); library()

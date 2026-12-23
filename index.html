@@ -32,6 +32,18 @@ foliate-view{display:block;width:100%;height:100%;transition:opacity .15s}
 #toc button{display:block;width:100%;text-align:left;padding:14px 10px;border-bottom:1px solid #8883;font-weight:600}
 #toc .on{background:#8883;border-radius:14px}
 #dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+#reader{animation:open .35s cubic-bezier(.2,.8,.2,1)}@keyframes open{from{opacity:0;transform:scale(.92)}}
+button{cursor:pointer;transition:transform .15s,opacity .25s}button:active{transform:scale(.93)}
+.side .round{display:block;opacity:0;pointer-events:none}.show .side .round{opacity:1;pointer-events:auto}#menu{opacity:.6!important;pointer-events:auto!important}
+.sheet{animation:up .38s cubic-bezier(.2,.9,.3,1.12);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}@keyframes up{from{opacity:0;transform:translateY(40px) scale(.94)}}
+#pop{left:auto;right:16px;width:260px;margin:0;bottom:calc(env(safe-area-inset-bottom) + 62px);transform-origin:bottom right;padding:8px}
+#pop button{display:block;width:100%;text-align:left;padding:14px;font-size:17px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-weight:700}
+#toc{top:calc(env(safe-area-inset-top) + 12px);max-height:none;max-width:600px}#toc .head div{flex:1;text-align:center;padding-right:56px}#toc small{display:block;font-weight:400;opacity:.6}
+input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--fg) var(--p,0%),#8884 var(--p,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:22px;border-radius:7px;background:transparent}
+#light::-webkit-slider-thumb{width:34px;height:22px;background:#fff;box-shadow:0 1px 6px #0004}#light{flex:1}
+#bar{max-width:280px;opacity:0;transition:opacity .25s}.show #bar{opacity:1}
 </style></head><body>
 <main id="lib"><header><h1>Biblioteca</h1><button class="round" id="add" aria-label="Adicionar livro">+</button></header>
 <p id="empty">Toque em + para adicionar um EPUB.</p><div id="grid"></div>
@@ -40,10 +52,10 @@ foliate-view{display:block;width:100%;height:100%;transition:opacity .15s}
 <div id="stage"></div>
 <div id="top"><div class="side"><button class="round" id="close" aria-label="Fechar">✕</button></div><div id="title"></div><div class="side"></div></div>
 <div id="bottom"><div class="side"></div><div id="mid"><input id="bar" type="range" min="0" max="1" step="0.001" aria-label="Posição"><div id="num"></div></div><div class="side"><button class="round" id="menu" aria-label="Menu">•••</button></div></div>
-<div class="sheet" id="options" hidden><div class="row"><button class="pill" id="openToc">Índice</button><button class="pill" data-close>Fechar</button></div>
-<div class="row"><button class="pill" id="smaller">A−</button><button class="pill" id="bigger">A+</button></div>
-<div class="row"><select class="pill" id="turn" aria-label="Virar página"><option value="slide">Deslizar</option><option value="fade">Esmaecimento rápido</option><option value="scroll">Rolar</option></select></div>
-<div class="row">Brilho<input id="light" type="range" min="0.3" max="1" step="0.05"></div>
+<div class="sheet" id="pop" hidden><button id="openToc">☰&emsp;Índice</button><button id="openOpt">aA&emsp;Temas e Ajustes</button></div>
+<div class="sheet" id="options" hidden><div class="head"><button class="round" data-close aria-label="Fechar">✕</button>Temas e Ajustes</div>
+<div class="row"><button class="pill" id="smaller">A</button><button class="pill" id="bigger" style="font-size:24px">A</button><select class="pill" id="turn" aria-label="Virar página"><option value="slide">Deslizar</option><option value="fade">Esmaecimento rápido</option><option value="scroll">Rolar</option></select></div>
+<div class="row" style="align-items:center"><span style="flex:none">☼</span><input id="light" type="range" min="0.3" max="1" step="0.05"><span style="flex:none;font-size:24px">☀︎</span></div>
 <div id="themes"></div></div>
 <div class="sheet" id="toc" hidden></div>
 </section><div id="dim"></div>
