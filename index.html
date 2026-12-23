@@ -1,7 +1,7 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/gh/johnfactotum/foliate-js@78914ae/; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src blob:; frame-src blob:; connect-src 'self' blob: data: https://cdn.jsdelivr.net">
-<meta name="apple-mobile-web-app-capable" content="yes"><title>Biblioteca</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><title>Biblioteca</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
 html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif}
@@ -32,10 +32,10 @@ foliate-view{display:block;width:100%;height:100%;transition:opacity .15s}
 #toc button{display:block;width:100%;text-align:left;padding:14px 10px;border-bottom:1px solid #8883;font-weight:600}
 #toc .on{background:#8883;border-radius:14px}
 #dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
-#reader{animation:open .35s cubic-bezier(.2,.8,.2,1)}@keyframes open{from{opacity:0;transform:scale(.92)}}
+#reader{animation:open .35s cubic-bezier(.2,.8,.2,1)}@keyframes open{from{opacity:0}}
 button{cursor:pointer;transition:transform .15s,opacity .25s}button:active{transform:scale(.93)}
 .side .round{display:block;opacity:0;pointer-events:none}.show .side .round{opacity:1;pointer-events:auto}#menu{opacity:.6!important;pointer-events:auto!important}
-.sheet{animation:up .38s cubic-bezier(.2,.9,.3,1.12);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}@keyframes up{from{opacity:0;transform:translateY(40px) scale(.94)}}
+.sheet{animation:up .38s cubic-bezier(.2,.9,.3,1.12);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}@keyframes up{from{transform:translateY(110%)}}
 #pop{left:auto;right:16px;width:260px;margin:0;bottom:calc(env(safe-area-inset-bottom) + 62px);transform-origin:bottom right;padding:8px}
 #pop button{display:block;width:100%;text-align:left;padding:14px;font-size:17px}
 .head{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-weight:700}
@@ -44,19 +44,28 @@ input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radi
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:22px;border-radius:7px;background:transparent}
 #light::-webkit-slider-thumb{width:34px;height:22px;background:#fff;box-shadow:0 1px 6px #0004}#light{flex:1}
 #bar{max-width:280px;opacity:0;transition:opacity .25s}.show #bar{opacity:1}
+.sheet{background:var(--bg,#2c2c2e)}:focus:not(:focus-visible){outline:0}select{border:0}
+#toc .head{position:sticky;top:-18px;background:color-mix(in srgb,var(--bg) 92%,#fff);padding:18px 0 8px;margin:-18px 0 8px;z-index:1}
+#scroll{position:absolute;inset:calc(env(safe-area-inset-top) + 56px) 0 calc(env(safe-area-inset-bottom) + 56px);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 max(28px,calc(50% - 340px));-webkit-mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 24px),transparent)}
+#scroll article{padding-bottom:48px;overflow-wrap:break-word}#scroll img,#scroll svg{max-width:100%;height:auto}#scroll a{color:inherit}
+#bookmenu{position:fixed}#bookmenu button{display:block;width:100%;text-align:left;padding:15px 8px;border-bottom:1px solid #8883}
+#stage{view-transition-name:page;background:var(--bg)}
+.flip::view-transition-old(page),.back::view-transition-new(page){transform-origin:left;backface-visibility:hidden;box-shadow:0 0 40px #0006;mix-blend-mode:normal}
+.flip::view-transition-old(page){animation:out .55s ease-in-out both;z-index:2}.flip::view-transition-new(page),.back::view-transition-old(page){animation:none}
+.back::view-transition-new(page){animation:out .55s ease-in-out reverse both;z-index:2}@keyframes out{to{transform:perspective(1800px) rotateY(-100deg)}}
 </style></head><body>
 <main id="lib"><header><h1>Biblioteca</h1><button class="round" id="add" aria-label="Adicionar livro">+</button></header>
 <p id="empty">Toque em + para adicionar um EPUB.</p><div id="grid"></div>
 <input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden></main>
 <section id="reader" hidden>
-<div id="stage"></div>
+<div id="stage"></div><div id="scroll" hidden></div>
 <div id="top"><div class="side"><button class="round" id="close" aria-label="Fechar">✕</button></div><div id="title"></div><div class="side"></div></div>
 <div id="bottom"><div class="side"></div><div id="mid"><input id="bar" type="range" min="0" max="1" step="0.001" aria-label="Posição"><div id="num"></div></div><div class="side"><button class="round" id="menu" aria-label="Menu">•••</button></div></div>
 <div class="sheet" id="pop" hidden><button id="openToc">☰&emsp;Índice</button><button id="openOpt">aA&emsp;Temas e Ajustes</button></div>
 <div class="sheet" id="options" hidden><div class="head"><button class="round" data-close aria-label="Fechar">✕</button>Temas e Ajustes</div>
-<div class="row"><button class="pill" id="smaller">A</button><button class="pill" id="bigger" style="font-size:24px">A</button><select class="pill" id="turn" aria-label="Virar página"><option value="slide">Deslizar</option><option value="fade">Esmaecimento rápido</option><option value="scroll">Rolar</option></select></div>
-<div class="row" style="align-items:center"><span style="flex:none">☼</span><input id="light" type="range" min="0.3" max="1" step="0.05"><span style="flex:none;font-size:24px">☀︎</span></div>
+<div class="row"><button class="pill" id="smaller">A</button><button class="pill" id="bigger" style="font-size:24px">A</button><select class="pill" id="turn" aria-label="Virar página"><option value="curl">Folhear</option><option value="slide">Deslizar</option><option value="fade">Esmaecimento rápido</option><option value="scroll">Rolar</option></select></div>
+<div class="row" style="align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex:none"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"/></svg><input id="light" type="range" min="0.3" max="1" step="0.05"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex:none"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"/></svg></div>
 <div id="themes"></div></div>
 <div class="sheet" id="toc" hidden></div>
-</section><div id="dim"></div>
+</section><div class="sheet" id="bookmenu" hidden><b id="bname"></b><button id="done"></button><button id="rename">Renomear…</button><button id="remove" style="color:#ff453a">Remover…</button><button id="cancel">Cancelar</button></div><div id="dim"></div>
 <script type="module" src="app.js"></script></body></html>
