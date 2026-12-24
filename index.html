@@ -1999,6 +1999,13 @@ html.ios-full #tabbar{translate:0 calc(var(--full) - 100dvh)}
 #xflap{left:0;right:0;z-index:4;filter:drop-shadow(-10px 0 16px rgba(0,0,0,.28))}#xflap i{position:absolute;inset:0}
 #xshade{width:56px;z-index:1;background:linear-gradient(90deg,rgba(0,0,0,.26),rgba(0,0,0,0))}
 #xflap[hidden],#xshade[hidden]{display:none}
+#wbar{position:fixed!important;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 70px);z-index:400;display:flex;gap:4px;padding:4px;border-radius:999px;white-space:nowrap}
+#wbar button{border:0;background:none;color:inherit;font:600 15px -apple-system,sans-serif;padding:10px 16px}#wbar[hidden],#wsheet[hidden],body:not(.reading) #wbar{display:none}
+#wsheet{position:fixed;inset:0;z-index:600;overflow-y:auto;background:var(--bg,#fff);color:var(--fg,#111);padding:calc(var(--sat) + 12px) 20px calc(var(--sab) + 24px);font:16px/1.45 -apple-system,sans-serif}
+#wsheet header{display:flex;justify-content:space-between;align-items:center}#wsheet h2{font:700 24px ui-serif,serif}
+#wsheet article{padding:14px 0;border-bottom:.5px solid rgba(128,128,128,.4)}#wsheet b{font-size:19px;margin-right:10px}#wsheet article span{color:#26B480;font-weight:600}
+#wsheet article p{margin:6px 0;opacity:.8;font-family:ui-serif,serif}#wsheet small{opacity:.55}
+#wsheet button{border:0;border-radius:999px;padding:8px 14px;margin:8px 8px 0 0;background:rgba(128,128,128,.18);color:inherit;font:inherit}
 </style>
 </head>
 <body>
@@ -3647,6 +3654,8 @@ function openLibMenuPopover(anchor) {
     popItem('Título', { checked: prefs.sort === 'title', onclick: () => { prefs.sort = 'title'; savePrefs(); closePopovers(true); renderLibrary() } }),
     popItem('Autoria', { checked: prefs.sort === 'author', onclick: () => { prefs.sort = 'author'; savePrefs(); closePopovers(true); renderLibrary() } }),
     popItem('Manual', { checked: prefs.sort === 'manual', onclick: () => { prefs.sort = 'manual'; savePrefs(); closePopovers(true); renderLibrary() } }),
+    el('div', { className: 'popover-sep' }),
+    popItem('Palavras salvas', { onclick: () => { closePopovers(true); openWords() } }),
     el('div', { className: 'popover-sep' }),
     el('div', { className: 'popover-head', textContent: 'Exportar App' }),
     popItem('Baixar HTML único', { icon: iconDownload(), onclick: downloadSingleHtml }),
@@ -6782,6 +6791,55 @@ applyCurlFrame = (top, base, px, py, startY) => {
 }
 const oldReset = resetStageStyles
 resetStageStyles = () => { oldReset(); xflap.hidden = xshade.hidden = true }
+
+// palavras salvas e pronúncia
+const readWords = () => { try { return JSON.parse(localStorage.getItem('words')) || [] } catch { return [] } }
+const writeWords = list => { try { localStorage.setItem('words', JSON.stringify(list)) } catch { showToast('Sem espaço para salvar') } }
+function speak(text, lang) {
+  speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = lang || 'en-US'; u.rate = 0.9
+  speechSynthesis.speak(u)
+}
+let lastSentence = '', current = null
+const bookLang = () => [].concat(book?.metadata?.language)[0] || 'en-US'
+const wbar = el('div', { id: 'wbar', className: 'glass', hidden: true },
+  el('button', { type: 'button', textContent: '🔊 Ouvir', onclick: () => current && speak(current.w, current.lang) }),
+  el('button', { type: 'button', id: 'wsave', textContent: '☆ Salvar', onclick: () => {
+    if (!current) return
+    writeWords([current, ...readWords().filter(x => x.w !== current.w || x.s !== current.s)])
+    $('#wsave').textContent = '★ Salva'
+  } }))
+document.body.append(wbar)
+const oldRun = runGeminiTranslation
+runGeminiTranslation = args => { lastSentence = args.sentence || args.block?.textContent || ''; return oldRun(args) }
+const oldRender = renderActiveTranslation
+renderActiveTranslation = (state, mode, translation, isError, isPhrase) => {
+  oldRender(state, mode, translation, isError, isPhrase)
+  if (isError || !translation || translation === '…') return
+  const w = state.origText
+  current = { w, t: translation, s: extractSentence(lastSentence, w) || lastSentence.slice(0, 300), book: rec?.title || '', lang: bookLang(), date: Date.now() }
+  $('#wsave').textContent = readWords().some(x => x.w === current.w && x.s === current.s) ? '★ Salva' : '☆ Salvar'
+  wbar.hidden = false
+}
+const oldHide = hideTrad
+hideTrad = (...a) => { wbar.hidden = true; return oldHide(...a) }
+const wsheet = el('div', { id: 'wsheet', hidden: true })
+document.body.append(wsheet)
+function openWords() {
+  const list = readWords()
+  wsheet.replaceChildren(
+    el('header', {}, el('h2', { textContent: `Palavras salvas (${list.length})` }),
+      el('button', { type: 'button', textContent: '✕', ariaLabel: 'Fechar', onclick: () => { wsheet.hidden = true } })),
+    ...(list.length ? list.map((x, i) => el('article', {},
+      el('b', { textContent: x.w }), el('span', { textContent: x.t }),
+      el('p', { textContent: x.s }), el('small', { textContent: x.book }),
+      el('div', {},
+        el('button', { type: 'button', textContent: '🔊 Ouvir', onclick: () => speak(x.w, x.lang) }),
+        el('button', { type: 'button', textContent: 'Apagar', onclick: () => { writeWords(list.filter((_, k) => k !== i)); openWords() } }))))
+      : [el('p', { textContent: 'Traduza uma palavra no livro e toque em Salvar.' })]))
+  wsheet.hidden = false
+}
 </script>
 </body>
 </html>
