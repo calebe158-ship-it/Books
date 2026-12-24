@@ -53,6 +53,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;heigh
 .flip::view-transition-old(page),.back::view-transition-new(page){transform-origin:left;backface-visibility:hidden;box-shadow:0 0 40px #0006;mix-blend-mode:normal}
 .flip::view-transition-old(page){animation:out .55s ease-in-out both;z-index:2}.flip::view-transition-new(page),.back::view-transition-old(page){animation:none}
 .back::view-transition-new(page){animation:out .55s ease-in-out reverse both;z-index:2}@keyframes out{to{transform:perspective(1800px) rotateY(-100deg)}}
+.sheet{animation:none!important}
+.round,.sheet{background:color-mix(in srgb,var(--bg,#2c2c2e) 72%,transparent)!important;backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);border:.5px solid #8884;box-shadow:inset 0 1px 1px #fff8,inset 0 -1px 1px #fff3,0 6px 24px #0003}
+#toc{background:var(--bg)!important}
+button{transition:transform .5s linear(0,.36 10%,.83 24%,1.04 38%,1.06 48%,1.01 70%,1),filter .3s,opacity .25s;touch-action:manipulation}button:active{transform:scale(1.14);filter:brightness(1.12);transition-duration:.14s}
+.round:active,.pill:active{background-image:radial-gradient(circle at var(--x) var(--y),#fffa,transparent 70%)!important}
+#pop button:active,#toc button:active,#bookmenu button:active{transform:none;background:#8883;border-radius:14px}
+#reader{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#stage{touch-action:none;overflow:hidden}
+#stage>div{position:absolute;inset:0;background:var(--bg)}
+#stage>.curl{background:none;z-index:3;pointer-events:none;filter:drop-shadow(-12px 0 14px #0005)}.curl i{position:absolute;inset:0}
+#stage>.shade{right:auto;width:70px;z-index:1;pointer-events:none;background:linear-gradient(90deg,#0005,transparent)}
 </style></head><body>
 <main id="lib"><header><h1>Biblioteca</h1><button class="round" id="add" aria-label="Adicionar livro">+</button></header>
 <p id="empty">Toque em + para adicionar um EPUB.</p><div id="grid"></div>
