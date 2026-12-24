@@ -1995,6 +1995,10 @@ html.ios-full #reader{height:var(--full)!important;bottom:auto!important}
 html.ios-full #tabbar{translate:0 calc(var(--full) - 100dvh)}
 .page-host{bottom:calc(var(--sab) + 56px)!important}
 #returnBtn{width:44px;height:44px}
+#xflap,#xshade{position:absolute;top:0;bottom:0;pointer-events:none}
+#xflap{left:0;right:0;z-index:4;filter:drop-shadow(-10px 0 16px rgba(0,0,0,.28))}#xflap i{position:absolute;inset:0}
+#xshade{width:56px;z-index:1;background:linear-gradient(90deg,rgba(0,0,0,.26),rgba(0,0,0,0))}
+#xflap[hidden],#xshade[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -6195,7 +6199,7 @@ async function runGeminiTranslation({ text, sentence, block, startOff, endOff, a
   const cleanSentence = sentence || extractSentence(block?.textContent || '', cleanText)
   const wordCount = cleanText.split(/\s+/).filter(Boolean).length
   const prefStyle = prefs.trad?.style || 'highlight'
-  const isPhrase = forcePhraseCard || wordCount > 6
+  const isPhrase = !block && (forcePhraseCard || wordCount > 6)
   const effectiveMode = isPhrase ? 'popover' : prefStyle
 
   const cacheId = `${targetLang}|${useCtx ? 'ctx' : 'noctx'}|${cleanText}|${useCtx ? cleanSentence : ''}`
@@ -6212,6 +6216,8 @@ async function runGeminiTranslation({ text, sentence, block, startOff, endOff, a
   if (block && startOff != null && endOff != null) {
     const freshRange = rangeFromBlockOffsets(block, startOff, endOff)
     if (freshRange) state = wrapRangeForTrad(freshRange, cleanText)
+    // trecho longo precisa quebrar de linha como o texto
+    if (wordCount > 1 && state?.wrap) Object.assign(state.wrap.style, { display: 'inline', whiteSpace: 'normal', boxDecorationBreak: 'clone', webkitBoxDecorationBreak: 'clone' })
   }
   if (!state) {
     if (!anchorRect) return
@@ -6755,6 +6761,27 @@ for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
 }, true)
 addEventListener('click', e => { if (Date.now() - lpDone < 450) { e.stopPropagation(); e.preventDefault() } }, true)
 addEventListener('touchmove', e => { if (lpA) e.preventDefault() }, { passive: false, capture: true })
+
+// folhear: a página fica parada, o canto dobra e mostra o verso
+const xflap = el('div', { id: 'xflap', hidden: true }, el('i')), xshade = el('div', { id: 'xshade', hidden: true })
+applyCurlFrame = (top, base, px, py, startY) => {
+  if (!xflap.isConnected) stage.append(xshade, xflap)
+  const progress = clamp((W - px) / (2 * W)), x = W * (1 - progress), w = W - x
+  const sy = startY ?? gesture?.startY ?? H * 0.8
+  const k = (sy < H * 0.4 ? -1 : sy > H * 0.6 ? 1 : 0.35) * 60 * Math.sin(Math.PI * progress)
+  Object.assign(base.style, { zIndex: '1', visibility: 'visible', transform: '', clipPath: '', webkitClipPath: '' })
+  const cut = `polygon(0 0,${x + k}px 0,${x - k}px 100%,0 100%)`
+  Object.assign(top.style, { zIndex: '2', visibility: 'visible', transform: '', clipPath: cut, webkitClipPath: cut })
+  xflap.hidden = xshade.hidden = false
+  const back = `polygon(${x + k}px 0,${x - k}px 100%,${x - k - w}px 100%,${x + k - w * 0.75}px 0)`
+  Object.assign(xflap.firstChild.style, { clipPath: back, webkitClipPath: back,
+    background: `linear-gradient(90deg,var(--bg) ${x - w}px,color-mix(in srgb,var(--bg) 65%,#fff) ${x - w * 0.35}px,var(--bg) ${x - w * 0.12}px,color-mix(in srgb,var(--bg) 80%,#000) ${x + Math.abs(k)}px)` })
+  xshade.style.left = x + 'px'
+  xshade.style.opacity = Math.sin(Math.PI * progress)
+  return { progress }
+}
+const oldReset = resetStageStyles
+resetStageStyles = () => { oldReset(); xflap.hidden = xshade.hidden = true }
 </script>
 </body>
 </html>
