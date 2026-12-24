@@ -1,81 +1,1533 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/gh/johnfactotum/foliate-js@78914ae/; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src blob:; frame-src blob:; connect-src 'self' blob: data: https://cdn.jsdelivr.net">
-<meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><title>Biblioteca</title>
+<!doctype html>
+<!--
+BIBLIOTECA: leitor de EPUB em HTML + CSS + JavaScript puro.
+Dependência externa única: foliate-js (commit 78914ae), via jsDelivr.
+A CSP no <head> usa nonce="biblioteca": mantenha o nonce no <script>.
+-->
+<html lang="pt-BR" data-ui="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'nonce-biblioteca' https://cdn.jsdelivr.net/gh/johnfactotum/foliate-js@78914ae/; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src blob:; frame-src blob:; connect-src 'self' blob: data: https://cdn.jsdelivr.net; worker-src 'self'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Biblioteca</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
-html,body{margin:0;background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif}
-button{font:inherit;color:inherit;background:none;border:0;padding:0}
-#lib{padding:calc(env(safe-area-inset-top) + 16px) 24px 40px;max-width:900px;margin:auto}
-header{display:flex;justify-content:space-between;align-items:center}
-h1{font:700 34px ui-serif,Georgia,serif;margin:0}
-.round{width:44px;height:44px;border-radius:22px;background:#8883;font-size:22px;border:.5px solid #8885}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:28px 22px;margin-top:28px;align-items:end}
-.cover{display:block;width:100%;border-radius:3px;box-shadow:0 8px 20px #0008}
-div.cover{aspect-ratio:2/3;background:#333;padding:12px;font:600 17px ui-serif,serif;overflow:hidden}
-.meta{display:flex;justify-content:space-between;color:#888;font-size:14px;margin-top:8px}
-#reader{position:fixed;inset:0;--bg:#f1e2c8;--fg:#33261a;background:var(--bg);color:var(--fg)}
-#stage{position:absolute;inset:calc(env(safe-area-inset-top) + 64px) 0 calc(env(safe-area-inset-bottom) + 64px)}
-foliate-view{display:block;width:100%;height:100%;transition:opacity .15s}
-#top,#bottom{position:absolute;left:18px;right:18px;display:flex;align-items:center;gap:12px}
-#top{top:calc(env(safe-area-inset-top) + 8px)}#bottom{bottom:calc(env(safe-area-inset-bottom) + 8px)}
-#title,#num{flex:1;text-align:center;opacity:.55;font-size:15px;white-space:nowrap;overflow:hidden;min-height:20px}
-.side{width:44px;flex:none}.side .round{display:none}.show .side .round{display:block}
-#bar{width:100%;accent-color:var(--fg);visibility:hidden}.show #bar{visibility:visible}
-#mid{flex:1;text-align:center;min-width:0}
-.sheet{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);max-width:460px;margin:auto;max-height:80%;overflow:auto;padding:18px;border-radius:32px;background:color-mix(in srgb,var(--bg) 92%,#fff);box-shadow:0 8px 40px #0004}
-.row{display:flex;gap:10px;margin-bottom:14px}.row>*{flex:1}
-.pill{background:#8882;border-radius:24px;padding:12px;font-weight:600;border:0;color:inherit;font-size:15px}
-#themes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-#themes button{padding:14px 0;border-radius:18px;font-size:13px;border:2px solid #0000}
-#themes button::before{content:"Aa";display:block;font-size:28px}#themes .on{border-color:#888}
-#toc button{display:block;width:100%;text-align:left;padding:14px 10px;border-bottom:1px solid #8883;font-weight:600}
-#toc .on{background:#8883;border-radius:14px}
-#dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
-#reader{animation:open .35s cubic-bezier(.2,.8,.2,1)}@keyframes open{from{opacity:0}}
-button{cursor:pointer;transition:transform .15s,opacity .25s}button:active{transform:scale(.93)}
-.side .round{display:block;opacity:0;pointer-events:none}.show .side .round{opacity:1;pointer-events:auto}#menu{opacity:.6!important;pointer-events:auto!important}
-.sheet{animation:up .38s cubic-bezier(.2,.9,.3,1.12);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}@keyframes up{from{transform:translateY(110%)}}
-#pop{left:auto;right:16px;width:260px;margin:0;bottom:calc(env(safe-area-inset-bottom) + 62px);transform-origin:bottom right;padding:8px}
-#pop button{display:block;width:100%;text-align:left;padding:14px;font-size:17px}
-.head{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-weight:700}
-#toc{top:calc(env(safe-area-inset-top) + 12px);max-height:none;max-width:600px}#toc .head div{flex:1;text-align:center;padding-right:56px}#toc small{display:block;font-weight:400;opacity:.6}
-input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--fg) var(--p,0%),#8884 var(--p,0%))}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:22px;border-radius:7px;background:transparent}
-#light::-webkit-slider-thumb{width:34px;height:22px;background:#fff;box-shadow:0 1px 6px #0004}#light{flex:1}
-#bar{max-width:280px;opacity:0;transition:opacity .25s}.show #bar{opacity:1}
-.sheet{background:var(--bg,#2c2c2e)}:focus:not(:focus-visible){outline:0}select{border:0}
-#toc .head{position:sticky;top:-18px;background:color-mix(in srgb,var(--bg) 92%,#fff);padding:18px 0 8px;margin:-18px 0 8px;z-index:1}
-#scroll{position:absolute;inset:calc(env(safe-area-inset-top) + 56px) 0 calc(env(safe-area-inset-bottom) + 56px);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 max(28px,calc(50% - 340px));-webkit-mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 24px),transparent)}
-#scroll article{padding-bottom:48px;overflow-wrap:break-word}#scroll img,#scroll svg{max-width:100%;height:auto}#scroll a{color:inherit}
-#bookmenu{position:fixed}#bookmenu button{display:block;width:100%;text-align:left;padding:15px 8px;border-bottom:1px solid #8883}
-#stage{view-transition-name:page;background:var(--bg)}
-.flip::view-transition-old(page),.back::view-transition-new(page){transform-origin:left;backface-visibility:hidden;box-shadow:0 0 40px #0006;mix-blend-mode:normal}
-.flip::view-transition-old(page){animation:out .55s ease-in-out both;z-index:2}.flip::view-transition-new(page),.back::view-transition-old(page){animation:none}
-.back::view-transition-new(page){animation:out .55s ease-in-out reverse both;z-index:2}@keyframes out{to{transform:perspective(1800px) rotateY(-100deg)}}
-.sheet{animation:none!important}
-.round,.sheet{background:color-mix(in srgb,var(--bg,#2c2c2e) 72%,transparent)!important;backdrop-filter:blur(22px) saturate(1.8);-webkit-backdrop-filter:blur(22px) saturate(1.8);border:.5px solid #8884;box-shadow:inset 0 1px 1px #fff8,inset 0 -1px 1px #fff3,0 6px 24px #0003}
-#toc{background:var(--bg)!important}
-button{transition:transform .5s linear(0,.36 10%,.83 24%,1.04 38%,1.06 48%,1.01 70%,1),filter .3s,opacity .25s;touch-action:manipulation}button:active{transform:scale(1.14);filter:brightness(1.12);transition-duration:.14s}
-.round:active,.pill:active{background-image:radial-gradient(circle at var(--x) var(--y),#fffa,transparent 70%)!important}
-#pop button:active,#toc button:active,#bookmenu button:active{transform:none;background:#8883;border-radius:14px}
-#reader{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#stage{touch-action:none;overflow:hidden}
-#stage>div{position:absolute;inset:0;background:var(--bg)}
-#stage>.curl{background:none;z-index:3;pointer-events:none;filter:drop-shadow(-12px 0 14px #0005)}.curl i{position:absolute;inset:0}
-#stage>.shade{right:auto;width:70px;z-index:1;pointer-events:none;background:linear-gradient(90deg,#0005,transparent)}
-</style></head><body>
-<main id="lib"><header><h1>Biblioteca</h1><button class="round" id="add" aria-label="Adicionar livro">+</button></header>
-<p id="empty">Toque em + para adicionar um EPUB.</p><div id="grid"></div>
-<input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden></main>
-<section id="reader" hidden>
-<div id="stage"></div><div id="scroll" hidden></div>
-<div id="top"><div class="side"><button class="round" id="close" aria-label="Fechar">✕</button></div><div id="title"></div><div class="side"></div></div>
-<div id="bottom"><div class="side"></div><div id="mid"><input id="bar" type="range" min="0" max="1" step="0.001" aria-label="Posição"><div id="num"></div></div><div class="side"><button class="round" id="menu" aria-label="Menu">•••</button></div></div>
-<div class="sheet" id="pop" hidden><button id="openToc">☰&emsp;Índice</button><button id="openOpt">aA&emsp;Temas e Ajustes</button></div>
-<div class="sheet" id="options" hidden><div class="head"><button class="round" data-close aria-label="Fechar">✕</button>Temas e Ajustes</div>
-<div class="row"><button class="pill" id="smaller">A</button><button class="pill" id="bigger" style="font-size:24px">A</button><select class="pill" id="turn" aria-label="Virar página"><option value="curl">Folhear</option><option value="slide">Deslizar</option><option value="fade">Esmaecimento rápido</option><option value="scroll">Rolar</option></select></div>
-<div class="row" style="align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex:none"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"/></svg><input id="light" type="range" min="0.3" max="1" step="0.05"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="flex:none"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"/></svg></div>
-<div id="themes"></div></div>
-<div class="sheet" id="toc" hidden></div>
-</section><div class="sheet" id="bookmenu" hidden><b id="bname"></b><button id="done"></button><button id="rename">Renomear…</button><button id="remove" style="color:#ff453a">Remover…</button><button id="cancel">Cancelar</button></div><div id="dim"></div>
-<script type="module" src="app.js"></script></body></html>
+:root{
+  --sat:env(safe-area-inset-top,0px);
+  --sab:env(safe-area-inset-bottom,0px);
+  --ui-bg:#FFFFFF;
+  --ui-fg:#111111;
+  --ui-muted:rgba(17,17,17,.55);
+  --ui-divider:rgba(0,0,0,.10);
+  --ui-surface:rgba(0,0,0,.055);
+  --ui-card:#F2F2F7;
+  --ui-sheet-solid:#FAF9F6;
+  --glass-bg:rgba(255,255,255,.68);
+  --glass-blur:blur(26px) saturate(190%) brightness(1.04);
+  --glass-shadow:
+    inset 0 1px .5px rgba(255,255,255,.92),
+    inset 1px 0 .5px rgba(255,255,255,.52),
+    inset 0 -1px .5px rgba(255,255,255,.26),
+    inset 0 0 0 .5px rgba(0,0,0,.08),
+    0 12px 32px rgba(0,0,0,.14),
+    0 2px 6px rgba(0,0,0,.06);
+  --glass-sheen:radial-gradient(120% 80% at 22% 0%,rgba(255,255,255,.48) 0%,rgba(255,255,255,.08) 42%,rgba(255,255,255,0) 70%);
+  --glass-fg:#111111;
+  --glass-press:rgba(255,255,255,.45);
+  --slider-track:rgba(0,0,0,.14);
+  --slider-fill:#1C1C1E;
+  --scrollbar:rgba(0,0,0,.32);
+  --bg:#F3EAD8;
+  --bg-rgb:243,234,216;
+  --fg:#382F24;
+  --curl-back:#F5ECDA;
+  --curl-back-rgb:245,236,218;
+  --bleed-op:.14;
+  --theme-border:#111111;
+  --sheet-grouped-bg:#F2F2F7;
+  --sheet-card-bg:#FFFFFF;
+  --spring:cubic-bezier(.22,1.38,.36,1);
+  --ease-out:cubic-bezier(.22,1,.36,1);
+}
+html[data-ui="dark"]{
+  --ui-bg:#000000;
+  --ui-fg:#F5F5F7;
+  --ui-muted:rgba(245,245,247,.55);
+  --ui-divider:rgba(255,255,255,.12);
+  --ui-surface:rgba(255,255,255,.10);
+  --ui-card:#1C1C1E;
+  --ui-sheet-solid:#1C1C1E;
+  --glass-bg:rgba(38,38,42,.72);
+  --glass-blur:blur(26px) saturate(185%) brightness(.96);
+  --glass-shadow:
+    inset 0 1px .5px rgba(255,255,255,.32),
+    inset 1px 0 .5px rgba(255,255,255,.16),
+    inset 0 -.5px .5px rgba(255,255,255,.08),
+    inset 0 0 0 .5px rgba(255,255,255,.14),
+    0 16px 40px rgba(0,0,0,.52),
+    0 2px 8px rgba(0,0,0,.30);
+  --glass-sheen:radial-gradient(120% 80% at 22% 0%,rgba(255,255,255,.16) 0%,rgba(255,255,255,.02) 45%,rgba(255,255,255,0) 72%);
+  --glass-fg:#F5F5F7;
+  --glass-press:rgba(255,255,255,.22);
+  --slider-track:rgba(255,255,255,.20);
+  --slider-fill:#FFFFFF;
+  --scrollbar:rgba(255,255,255,.40);
+  --curl-back:#2A2A2D;
+  --curl-back-rgb:42,42,45;
+  --bleed-op:.09;
+  --theme-border:#FFFFFF;
+  --sheet-grouped-bg:#000000;
+  --sheet-card-bg:#1C1C1E;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;padding:0;min-height:100%;background:var(--ui-bg);color:var(--ui-fg);font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;overscroll-behavior-y:none}
+button,input,select{font:inherit;color:inherit;background:none;border:0;padding:0;outline:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{cursor:pointer}
+button:focus-visible{outline:2px solid #0A84FF;outline-offset:2px}
+input[type="search"],input[type="text"]{-webkit-appearance:none;appearance:none;outline:none;box-shadow:none}
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-results-button,
+input[type="search"]::-webkit-search-results-decoration{-webkit-appearance:none;display:none}
+svg{display:block;flex:none}
+.tnum{font-variant-numeric:tabular-nums}
+
+/* =========================================================
+   LIQUID GLASS (apenas camada flutuante — nunca empilhado)
+   ========================================================= */
+.glass{
+  position:relative;
+  background-color:var(--glass-bg);
+  background-image:var(--glass-sheen);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  box-shadow:var(--glass-shadow);
+  color:var(--glass-fg);
+}
+.glass::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  background:radial-gradient(110px circle at var(--tx,50%) var(--ty,50%),var(--glass-press),rgba(255,255,255,0) 72%);
+  opacity:0;
+  transition:opacity 180ms ease;
+}
+.glass.is-pressed::after{opacity:1}
+.glass-btn{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  background-color:var(--glass-bg);
+  background-image:var(--glass-sheen);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  box-shadow:var(--glass-shadow);
+  color:var(--glass-fg);
+  transform:translateZ(0) scale(1);
+  transition:transform 260ms var(--spring);
+}
+.glass-btn::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  pointer-events:none;
+  background:radial-gradient(70px circle at var(--tx,50%) var(--ty,50%),var(--glass-press),rgba(255,255,255,0) 74%);
+  opacity:0;
+  transition:opacity 140ms ease;
+}
+.glass-btn.is-pressed{transform:translateZ(0) scale(.93);transition:transform 90ms ease-out}
+.glass-btn.is-pressed::after{opacity:1}
+.glass-circle{width:44px;height:44px;border-radius:999px}
+.pressable{transition:transform 260ms var(--spring)}
+.pressable.is-pressed{transform:scale(.95);transition:transform 90ms ease-out}
+
+/* =========================================================
+   POPOVERS LIQUID GLASS (sem bolha preta, sem blur animado)
+   ========================================================= */
+.popover{
+  position:fixed;
+  z-index:160;
+  min-width:228px;
+  max-width:min(290px,calc(100vw - 24px));
+  border-radius:22px;
+  padding:6px;
+  isolation:isolate;
+  overflow:hidden;
+  transform-origin:top right;
+  opacity:0;
+  transform:scale(.74) translate3d(0,-6px,0);
+  pointer-events:none;
+  transition:opacity 140ms cubic-bezier(.4,0,1,1),transform 140ms cubic-bezier(.4,0,1,1);
+}
+.popover.instant-hide{transition:none!important;opacity:0!important;pointer-events:none!important}
+.popover.open{
+  opacity:1;
+  transform:scale(1) translate3d(0,0,0);
+  pointer-events:auto;
+  transition:opacity 210ms cubic-bezier(.2,.96,.32,1),transform 210ms cubic-bezier(.2,.96,.32,1);
+}
+.popover.origin-bottom-right{transform-origin:bottom right}
+.popover.origin-top-left{transform-origin:top left}
+.popover.origin-bottom-left{transform-origin:bottom left}
+.popover.origin-center-top{transform-origin:top center}
+.popover-head{padding:10px 12px 6px;font-size:12px;font-weight:600;color:var(--ui-muted);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.popover-sep{height:.5px;background:var(--ui-divider);margin:4px 10px}
+.pop-item{
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:11px 12px;
+  border-radius:14px;
+  font-size:15px;
+  font-weight:450;
+  text-align:left;
+  color:var(--glass-fg);
+}
+.pop-item .ico-left{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.pop-item .ico-left span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pop-item.danger{color:#FF453A}
+.pop-item.is-touching{background:var(--ui-surface)}
+.pop-check{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--glass-fg)}
+.pop-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px 6px 8px}
+.pop-shortcut{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  padding:12px 8px;border-radius:14px;background:var(--ui-surface);
+  font-size:12px;font-weight:600;color:var(--glass-fg);
+}
+.pop-shortcut.active{color:#0A84FF}
+.pop-shortcut.is-touching{opacity:.72}
+.pop-intensity{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:2px 8px 6px}
+.pop-intensity button{padding:7px 2px;border-radius:10px;font-size:11px;font-weight:600;background:var(--ui-surface);color:var(--glass-fg)}
+.pop-intensity button.on{background:var(--glass-fg);color:var(--ui-bg)}
+#colsPop{min-width:220px}
+#colsPop .pop-item span{white-space:nowrap}
+
+/* =========================================================
+   BIBLIOTECA (APPLE BOOKS)
+   ========================================================= */
+#lib{
+  min-height:100vh;
+  background:var(--ui-bg);
+  color:var(--ui-fg);
+  padding:calc(var(--sat) + 12px) 20px calc(var(--sab) + 104px);
+  max-width:960px;
+  margin:0 auto;
+}
+.lib-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:10px;
+}
+.lib-top-left,.lib-top-right{display:flex;align-items:center;gap:10px}
+.lib-pill-btn{
+  height:36px;
+  padding:0 14px;
+  border-radius:999px;
+  font-size:15px;
+  font-weight:600;
+  gap:6px;
+}
+.lib-title{
+  font:700 34px/1.1 "New York",Georgia,serif;
+  letter-spacing:-.02em;
+  margin:8px 0 4px;
+}
+.lib-sub{
+  font-size:14px;
+  color:var(--ui-muted);
+  margin:0 0 18px;
+}
+.lib-sel-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 14px;border-radius:16px;background:var(--ui-card);margin-bottom:16px;
+  font-size:14px;
+}
+.lib-sel-bar button{font-weight:600;color:#FF453A;padding:4px 8px}
+.lib-sel-bar button.neutral{color:var(--ui-fg)}
+.lib-search-bar{
+  display:flex;align-items:center;gap:10px;
+  height:44px;padding:0 14px;border-radius:999px;margin:10px 0 18px;
+}
+.lib-search-bar input{flex:1;font-size:16px;min-width:0}
+.lib-search-bar input::placeholder{color:var(--ui-muted)}
+#empty{color:var(--ui-muted);font-size:16px;padding:48px 0;text-align:center}
+#grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:24px 20px;
+  align-items:end;
+}
+@media(min-width:680px){
+  #grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:28px 22px}
+}
+#grid.list-view{display:flex;flex-direction:column;gap:0;align-items:stretch}
+.book-card{position:relative;display:flex;flex-direction:column}
+.cover-btn{position:relative;display:block;width:100%;text-align:left;border-radius:6px}
+.cover-wrap{
+  position:relative;
+  width:100%;
+  border-radius:6px;
+  overflow:hidden;
+  box-shadow:0 10px 24px rgba(0,0,0,.32),0 2px 6px rgba(0,0,0,.18);
+  background:#2C2C2E;
+}
+html[data-ui="light"] .cover-wrap{
+  box-shadow:0 10px 22px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.10);
+}
+.cover-wrap::after{
+  content:"";
+  position:absolute;
+  top:0;bottom:0;left:0;
+  width:10px;
+  pointer-events:none;
+  background:linear-gradient(to right,rgba(255,255,255,.22) 0%,rgba(0,0,0,.26) 28%,rgba(255,255,255,.14) 56%,rgba(0,0,0,0) 100%);
+}
+.cover{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;border-radius:6px}
+div.cover{
+  aspect-ratio:2/3;
+  background:linear-gradient(155deg,#3A3A3C,#1C1C1E);
+  color:#F5F5F7;
+  padding:16px 14px 14px 18px;
+  display:flex;flex-direction:column;justify-content:space-between;
+  font:600 17px/1.25 "New York",Georgia,serif;
+  overflow:hidden;
+}
+div.cover small{font:400 12px/1.3 -apple-system,system-ui,sans-serif;opacity:.65}
+.sel-badge{
+  position:absolute;right:8px;bottom:8px;width:24px;height:24px;border-radius:999px;
+  border:2px solid #FFFFFF;background:rgba(0,0,0,.45);
+  display:flex;align-items:center;justify-content:center;color:#FFFFFF;z-index:2;
+}
+.sel-badge.on{background:#0A84FF;border-color:#FFFFFF}
+.book-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-top:8px;font-size:13px;color:var(--ui-muted);
+}
+.book-meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.book-more{
+  width:28px;height:24px;border-radius:8px;
+  display:inline-flex;align-items:center;justify-content:center;
+  color:var(--ui-muted);flex:none;
+}
+.book-more.is-touching{background:var(--ui-surface)}
+.list-row{
+  display:flex;align-items:center;gap:14px;
+  padding:12px 0;border-bottom:.5px solid var(--ui-divider);
+}
+.list-row .cover-wrap{width:52px;flex:none;border-radius:4px}
+.list-row .cover-wrap::after{width:5px}
+.list-row .cover{border-radius:4px}
+.list-info{flex:1;min-width:0;text-align:left}
+.list-info strong{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list-info span{display:block;font-size:13px;color:var(--ui-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-sec{margin-bottom:26px}
+.home-sec h2{font:700 20px/1.2 "New York",Georgia,serif;margin:0 0 12px}
+.home-hero{
+  display:flex;align-items:center;gap:16px;padding:16px;border-radius:20px;background:var(--ui-card);width:100%;text-align:left;
+}
+.home-hero .cover-wrap{width:84px;flex:none}
+.home-hero-info{flex:1;min-width:0}
+.home-hero-info strong{display:block;font:700 19px/1.2 "New York",Georgia,serif;margin-bottom:4px}
+.home-hero-info span{display:block;font-size:13px;color:var(--ui-muted);margin-bottom:10px}
+.home-prog{height:4px;border-radius:999px;background:var(--ui-divider);overflow:hidden}
+.home-prog i{display:block;height:100%;background:var(--ui-fg);border-radius:999px}
+.home-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}
+.group-hdr{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ui-muted);margin:20px 0 12px;grid-column:1 / -1}
+
+/* Barra inferior flutuante em cápsula Liquid Glass */
+#tabbar{
+  position:fixed;
+  left:50%;
+  bottom:calc(var(--sab) + 8px);
+  transform:translate3d(-50%,0,0);
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding:4px;
+  border-radius:999px;
+  z-index:40;
+  max-width:calc(100vw - 32px);
+}
+#tabbar button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  min-width:86px;height:48px;padding:0 16px;border-radius:999px;
+  font-size:10.5px;font-weight:600;color:var(--glass-fg);opacity:.66;
+  transition:opacity 160ms ease,transform 240ms var(--spring);
+}
+#tabbar button.active{
+  opacity:1;
+  background:var(--ui-surface);
+}
+#tabbar button.is-pressed{transform:scale(.93)}
+body.reading #tabbar{display:none!important}
+
+/* =========================================================
+   LEITOR (área cheia — cabeçalho e rodapé dentro das folhas)
+   ========================================================= */
+#reader{
+  position:fixed;
+  inset:0;
+  z-index:100;
+  background:var(--bg);
+  color:var(--fg);
+  overflow:hidden;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  touch-action:none;
+}
+#reader.hidden-view{display:none}
+#stage{
+  position:fixed;
+  inset:0;
+  overflow:hidden;
+  touch-action:none;
+  background:var(--bg);
+}
+.page-layer{
+  position:absolute;
+  inset:0;
+  background:var(--bg);
+  color:var(--fg);
+  overflow:hidden;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+}
+.page-chrome-top,.page-chrome-bot{
+  position:absolute;
+  left:0;right:0;
+  pointer-events:none;
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  padding:0 24px;
+  z-index:2;
+}
+.page-chrome-top{
+  top:calc(var(--sat) + 10px);
+  font-size:12px;
+  line-height:16px;
+  opacity:.45;
+  color:var(--fg);
+}
+.page-chrome-bot{
+  bottom:calc(var(--sab) + 14px);
+  font-size:12px;
+  line-height:16px;
+  opacity:.55;
+  color:var(--fg);
+  font-variant-numeric:tabular-nums;
+}
+.page-host{
+  position:absolute;
+  top:calc(var(--sat) + 48px);
+  bottom:calc(var(--sab) + 68px);
+  left:0;right:0;
+  overflow:hidden;
+}
+#reader.text-swap .page-host,#reader.text-swap #scroll{opacity:0}
+.page-host,#scroll{transition:opacity 95ms ease}
+
+/* Camadas do Page Curl real 2D */
+#curlShadowBase{
+  position:absolute;
+  top:0;left:0;
+  width:64px;height:300vh;
+  transform-origin:0 50%;
+  pointer-events:none;
+  z-index:2;
+}
+#curlShadowFront{
+  position:absolute;
+  top:0;left:0;
+  width:64px;height:300vh;
+  transform-origin:100% 50%;
+  pointer-events:none;
+  z-index:4;
+}
+#curlBackWrap{
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  z-index:5;
+}
+#curlBackSheet{
+  position:absolute;
+  inset:0;
+  transform-origin:0 0;
+  background:var(--curl-back);
+  overflow:hidden;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+}
+#curlBackBleed{
+  position:absolute;
+  inset:0;
+  opacity:var(--bleed-op);
+  pointer-events:none;
+  overflow:hidden;
+}
+#curlBackTint{
+  position:absolute;
+  inset:0;
+  background:rgba(var(--curl-back-rgb),.90);
+  pointer-events:none;
+}
+#curlBackCrease{
+  position:absolute;
+  top:0;left:0;
+  width:110px;height:300vh;
+  transform-origin:0 50%;
+  pointer-events:none;
+}
+#curlBackEdge{
+  position:absolute;
+  inset:0;
+  box-shadow:inset 0 0 0 .5px rgba(0,0,0,.09);
+  pointer-events:none;
+}
+html[data-ui="dark"] #curlBackEdge{
+  box-shadow:inset 0 0 0 .5px #3A3A3D;
+}
+
+/* Modo Rolar (contínuo) */
+#scroll{
+  position:fixed;
+  inset:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  background:var(--bg);
+  color:var(--fg);
+  padding-top:calc(var(--sat) + 64px);
+  padding-bottom:calc(var(--sab) + 60px);
+  scrollbar-width:none;
+  -webkit-user-select:text;
+  user-select:text;
+  z-index:5;
+}
+#scroll::-webkit-scrollbar{display:none}
+.scroll-chap{
+  display:block;
+  position:relative;
+  width:100%;
+  height:auto;
+  max-height:none;
+  overflow:visible;
+  transform:none;
+  clip-path:none;
+  column-count:auto;
+  column-width:auto;
+}
+.scroll-fade-top,.scroll-fade-bot{
+  position:fixed;
+  left:0;right:0;
+  pointer-events:none;
+  z-index:25;
+}
+.scroll-fade-top{
+  top:0;
+  height:calc(var(--sat) + 72px);
+  background:linear-gradient(to bottom,rgb(var(--bg-rgb)) 0%,rgb(var(--bg-rgb)) 56%,rgba(var(--bg-rgb),0) 100%);
+}
+.scroll-fade-bot{
+  bottom:0;
+  height:calc(var(--sab) + 54px);
+  background:linear-gradient(to top,rgb(var(--bg-rgb)) 0%,rgb(var(--bg-rgb)) 52%,rgba(var(--bg-rgb),0) 100%);
+}
+#scrollHeader,#scrollFooter{
+  position:fixed;left:0;right:0;text-align:center;pointer-events:none;z-index:26;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 24px;
+}
+#scrollHeader{top:calc(var(--sat) + 12px);font-size:12px;opacity:.5;color:var(--fg)}
+#scrollFooter{bottom:calc(var(--sab) + 12px);font-size:12px;opacity:.58;color:var(--fg);font-variant-numeric:tabular-nums}
+
+/* Barra vertical fina na lateral direita (modo Rolar) */
+#vscroll{
+  position:fixed;
+  right:2px;
+  top:calc(var(--sat) + 54px);
+  bottom:calc(var(--sab) + 46px);
+  width:20px;
+  z-index:28;
+  opacity:0;
+  pointer-events:none;
+  touch-action:none;
+  transition:opacity 420ms ease;
+}
+#vscroll.visible{opacity:1;pointer-events:auto;transition:opacity 120ms ease}
+#vthumb{
+  position:absolute;
+  top:0;right:2px;
+  width:3.5px;height:48px;
+  border-radius:999px;
+  background:var(--scrollbar);
+  transform:translate3d(0,0,0);
+  transition:width 140ms ease;
+  will-change:transform;
+}
+#vscroll.dragging #vthumb{width:6.5px}
+#vpill{
+  position:fixed;
+  right:28px;
+  top:0;
+  z-index:29;
+  padding:6px 12px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+  white-space:nowrap;
+  max-width:210px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  pointer-events:none;
+  opacity:0;
+  transform:translate3d(0,0,0);
+  transition:opacity 140ms ease;
+}
+#vpill.show{opacity:1}
+
+/* Overlay de brilho (zero filter:brightness) */
+#dim{
+  position:fixed;
+  inset:0;
+  background:#000000;
+  opacity:0;
+  pointer-events:none;
+  z-index:200;
+}
+
+/* Guia de Leitura */
+#guide{
+  position:fixed;
+  inset:0;
+  z-index:16;
+  pointer-events:none;
+}
+#guideTop,#guideBot{
+  position:absolute;left:0;right:0;
+  background:rgba(0,0,0,.38);
+}
+#guideTop{top:0}
+#guideBot{bottom:0}
+#guideBand{
+  position:absolute;left:8px;right:8px;
+  height:92px;
+  border-radius:10px;
+  box-shadow:0 0 0 1px rgba(255,255,255,.32);
+  background:rgba(255,255,255,.04);
+  pointer-events:auto;
+  touch-action:none;
+}
+#guideBand::after{
+  content:"";position:absolute;left:50%;bottom:5px;transform:translateX(-50%);
+  width:36px;height:3.5px;border-radius:999px;background:rgba(255,255,255,.45);
+}
+
+/* Controles flutuantes do leitor (ocultos em estado ocioso) */
+#rTop,#rBot{
+  position:fixed;
+  left:16px;right:16px;
+  display:flex;align-items:center;gap:10px;
+  z-index:32;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity 200ms ease;
+}
+#rTop{top:calc(var(--sat) + 8px);justify-content:space-between}
+#rBot{bottom:calc(var(--sab) + 10px);justify-content:space-between}
+#reader.show-ui #rTop,#reader.show-ui #rBot{opacity:1}
+#reader.show-ui #rTop button,#reader.show-ui #rBot button,
+#reader.show-ui #rBot #scrubberWrap{pointer-events:auto}
+#reader.show-ui #scrollHeader,#reader.show-ui #scrollFooter{opacity:0}
+#reader.show-ui .page-chrome-top,#reader.show-ui .page-chrome-bot{opacity:0}
+.rem-pill{
+  padding:8px 14px;
+  border-radius:999px;
+  font-size:12.5px;
+  font-weight:600;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:calc(100vw - 140px);
+  font-variant-numeric:tabular-nums;
+}
+#bookmarkBtn.saved{color:#FF3B30}
+#returnBtn{
+  position:fixed;
+  left:16px;
+  bottom:calc(var(--sab) + 10px);
+  z-index:34;
+  width:44px;height:44px;
+  border-radius:999px;
+  font-size:18px;
+  font-weight:600;
+}
+#reader.show-ui #returnBtn{bottom:calc(var(--sab) + 64px)}
+#scrubberWrap{
+  position:relative;
+  flex:1;
+  min-width:0;
+  height:44px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  padding:0 16px;
+  border-radius:999px;
+}
+#reader.is-scroll #scrubberWrap{display:none!important}
+#scrubberBubble{
+  position:fixed;
+  bottom:calc(var(--sab) + 64px);
+  left:50%;
+  transform:translate3d(-50%,0,0);
+  z-index:36;
+  padding:7px 14px;
+  border-radius:999px;
+  font-size:12.5px;
+  font-weight:600;
+  white-space:nowrap;
+  max-width:calc(100vw - 40px);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity 140ms ease;
+}
+#scrubberBubble.show{opacity:1}
+#scrubberInfo{
+  font-size:11px;
+  line-height:13px;
+  color:var(--glass-fg);
+  opacity:.72;
+  margin-top:2px;
+  font-variant-numeric:tabular-nums;
+}
+
+/* =========================================================
+   SLIDERS (trilha 4px + cápsula branca sólida -> vidro ao arrastar)
+   ========================================================= */
+.ios-slider-wrap{
+  position:relative;
+  display:flex;
+  align-items:center;
+  flex:1;
+  height:32px;
+  touch-action:none;
+}
+input.ios-slider{
+  -webkit-appearance:none;
+  appearance:none;
+  width:100%;
+  height:4px;
+  border-radius:999px;
+  background:linear-gradient(90deg,var(--slider-fill) var(--p,0%),var(--slider-track) var(--p,0%));
+  outline:none;
+  cursor:pointer;
+}
+input.ios-slider::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  appearance:none;
+  width:34px;
+  height:22px;
+  border-radius:999px;
+  background:#FFFFFF;
+  box-shadow:0 2px 7px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.06);
+  transform:scale(1);
+  transition:transform 180ms var(--spring),background-color 140ms ease,box-shadow 140ms ease;
+}
+input.ios-slider.is-dragging::-webkit-slider-thumb{
+  transform:scale(1.18,1.24);
+  background:rgba(255,255,255,.18);
+  -webkit-backdrop-filter:blur(1.5px) saturate(150%);
+  backdrop-filter:blur(1.5px) saturate(150%);
+  border:.75px solid rgba(255,255,255,.85);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.95),0 4px 12px rgba(0,0,0,.20);
+}
+input.ios-slider::-moz-range-thumb{
+  width:34px;height:22px;border:0;border-radius:999px;background:#FFFFFF;
+  box-shadow:0 2px 7px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.06);
+  transition:transform 180ms var(--spring);
+}
+input.ios-slider.is-dragging::-moz-range-thumb{
+  transform:scale(1.18,1.24);
+  background:rgba(255,255,255,.18);
+  border:.75px solid rgba(255,255,255,.85);
+}
+
+/* =========================================================
+   TOAST LIQUID GLASS
+   ========================================================= */
+#toast{
+  position:fixed;
+  top:calc(var(--sat) + 58px);
+  left:50%;
+  z-index:190;
+  padding:9px 18px;
+  border-radius:999px;
+  font-size:14px;
+  font-weight:600;
+  white-space:nowrap;
+  pointer-events:none;
+  opacity:0;
+  transform:translate3d(-50%,-10px,0);
+  transition:opacity 200ms ease,transform 240ms var(--ease-out);
+}
+#toast.show{opacity:1;transform:translate3d(-50%,0,0)}
+
+/* =========================================================
+   BOTTOM SHEET "TEMAS E AJUSTES" (sem opacidade/escala no container!)
+   ========================================================= */
+#sheetBackdrop{
+  position:fixed;
+  inset:0;
+  z-index:110;
+  background:rgba(0,0,0,.20);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 280ms ease;
+}
+#sheetBackdrop.open{opacity:1;pointer-events:auto}
+#options{
+  position:fixed;
+  left:10px;right:10px;
+  bottom:calc(var(--sab) + 10px);
+  max-width:460px;
+  margin:0 auto;
+  z-index:120;
+  border-radius:34px;
+  padding:16px;
+  transform:translate3d(0,calc(100% + 28px),0);
+  transition:transform 330ms var(--ease-out);
+  touch-action:none;
+}
+#options.open{transform:translate3d(0,0,0)}
+.opt-drag{display:flex;align-items:center;gap:12px;margin-bottom:14px;cursor:grab}
+.opt-x{
+  width:38px;height:38px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--ui-surface);color:var(--glass-fg);flex:none;
+}
+.opt-title{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.opt-capsules{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+  height:46px;
+  margin-bottom:14px;
+}
+.opt-cap{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  align-items:center;
+  height:46px;
+  border-radius:18px;
+  background:var(--ui-surface);
+  overflow:hidden;
+  position:relative;
+}
+.opt-cap::before{
+  content:"";
+  position:absolute;
+  top:10px;bottom:10px;left:50%;
+  width:.5px;
+  background:var(--ui-divider);
+  pointer-events:none;
+}
+.opt-cap button{
+  height:100%;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--glass-fg);
+  font-weight:600;
+}
+.opt-cap button.is-touching{background:rgba(128,128,128,.22)}
+.opt-light{
+  display:flex;align-items:center;gap:12px;
+  padding:0 4px;
+  margin-bottom:14px;
+  color:var(--glass-fg);
+}
+#themes{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+  margin-bottom:14px;
+}
+.theme-card{
+  aspect-ratio:1.48 / 1;
+  border-radius:18px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border:2px solid rgba(0,0,0,0);
+  font-size:12px;
+  padding:6px;
+  box-shadow:inset 0 0 0 .5px rgba(128,128,128,.24);
+}
+.theme-card b{display:block;font-size:24px;line-height:1.05}
+.theme-card span{font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-weight:500;font-size:11.5px;opacity:.88}
+.theme-card.on{border-color:var(--theme-border)}
+.opt-customize{
+  width:100%;
+  height:48px;
+  border-radius:18px;
+  background:var(--ui-surface);
+  color:var(--glass-fg);
+  font-size:15px;
+  font-weight:600;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.opt-customize.is-touching{opacity:.78}
+
+/* =========================================================
+   FOLHAS OPACAS (Índice, Personalizar Tema, Buscar, Coleções)
+   ========================================================= */
+.solid-sheet{
+  position:fixed;
+  inset:0;
+  z-index:130;
+  background:var(--ui-sheet-solid);
+  color:var(--ui-fg);
+  display:flex;
+  flex-direction:column;
+  transform:translate3d(0,100%,0);
+  transition:transform 300ms var(--ease-out);
+  overflow:hidden;
+}
+.solid-sheet.open{transform:translate3d(0,0,0)}
+.solid-sheet.near-full{
+  top:calc(var(--sat) + 28px);
+  border-radius:26px 26px 0 0;
+  box-shadow:0 -12px 40px rgba(0,0,0,.28);
+}
+.solid-hdr{
+  display:flex;align-items:center;gap:12px;
+  padding:calc(var(--sat) + 12px) 16px 10px;
+  flex:none;
+}
+.solid-hdr-mid{flex:1;min-width:0;text-align:center}
+.solid-hdr-mid strong{display:block;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.solid-hdr-mid small{display:block;font-size:12px;color:var(--ui-muted);font-variant-numeric:tabular-nums;margin-top:2px}
+.solid-hdr-btn{
+  width:40px;height:40px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--ui-surface);color:var(--ui-fg);flex:none;
+}
+.solid-hdr-btn.confirm{background:var(--ui-fg);color:var(--ui-sheet-solid)}
+.solid-hdr-btn.is-touching{opacity:.68}
+.solid-hdr-spacer{width:40px;flex:none}
+.solid-body{
+  flex:1;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  padding:6px 0 calc(var(--sab) + 28px);
+}
+
+/* Índice com 3 abas segmentadas */
+.seg-wrap{padding:0 16px 10px;flex:none}
+.seg{
+  position:relative;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  padding:3px;
+  border-radius:999px;
+  background:var(--ui-surface);
+}
+.seg-ind{
+  position:absolute;
+  top:3px;bottom:3px;left:3px;
+  width:calc((100% - 6px) / 3);
+  border-radius:999px;
+  background:var(--ui-bg);
+  box-shadow:0 2px 6px rgba(0,0,0,.16);
+  transform:translate3d(0,0,0);
+  transition:transform 240ms var(--ease-out);
+  pointer-events:none;
+}
+.seg button{
+  position:relative;z-index:1;
+  padding:7px 4px;
+  font-size:13px;font-weight:600;
+  color:var(--ui-fg);
+}
+.toc-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:calc(100% - 24px);
+  margin:0 12px;
+  padding:13px 12px;
+  border-radius:12px;
+  border-bottom:.5px solid var(--ui-divider);
+  text-align:left;
+  font-size:15px;
+  font-weight:500;
+}
+.toc-row.on{
+  background:var(--ui-surface);
+  font-weight:700;
+  border-bottom-color:rgba(0,0,0,0);
+}
+.toc-row.is-touching{background:var(--ui-surface)}
+.toc-row .pg{font-size:13px;color:var(--ui-muted);font-variant-numeric:tabular-nums;flex:none}
+.toc-sub-row{display:flex;align-items:center;gap:8px;width:calc(100% - 24px);margin:0 12px;border-bottom:.5px solid var(--ui-divider)}
+.toc-sub-row>button:first-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:12px 8px;text-align:left}
+.toc-sub-row strong{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toc-sub-row small{font-size:12.5px;color:var(--ui-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.toc-del{padding:8px 10px;border-radius:10px;color:#FF453A;font-size:13px;font-weight:600;flex:none}
+.empty-tab{padding:48px 24px;text-align:center;color:var(--ui-muted);font-size:15px;line-height:1.45}
+
+/* Personalizar Tema (paleta fiel ao Apple Books) */
+#customize{background:var(--sheet-grouped-bg);color:var(--ui-fg)}
+.cust-top-zone{
+  background:var(--cust-bg,var(--ui-sheet-solid));
+  color:var(--cust-fg,var(--ui-fg));
+  padding-bottom:14px;
+  border-bottom:.5px solid var(--ui-divider);
+  flex:none;
+}
+#customize .solid-hdr-btn{
+  background:rgba(128,128,128,.20);
+  color:var(--cust-fg,var(--ui-fg));
+}
+#customize .solid-hdr-btn.confirm{
+  background:var(--cust-fg,var(--ui-fg));
+  color:var(--cust-bg,var(--ui-sheet-solid));
+}
+.cust-preview{
+  margin:4px 16px 0;
+  padding:16px 18px;
+  border-radius:20px;
+  background:var(--cust-card,rgba(128,128,128,.08));
+  max-height:158px;
+  overflow:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,#000 72%,rgba(0,0,0,0) 100%);
+  mask-image:linear-gradient(to bottom,#000 72%,rgba(0,0,0,0) 100%);
+}
+.cust-preview-aa{font-size:42px;line-height:1.05;margin-bottom:6px}
+.cust-preview-p{margin:0;font-size:15.5px}
+.cust-body-grouped{padding:16px 0 calc(var(--sab) + 32px)}
+.cust-group{
+  margin:0 16px 16px;
+  border-radius:20px;
+  background:var(--sheet-card-bg);
+  color:var(--ui-fg);
+  overflow:hidden;
+}
+.cust-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;
+  padding:14px 16px;
+  border-bottom:.5px solid var(--ui-divider);
+  font-size:15.5px;
+  text-align:left;
+}
+.cust-row:last-child{border-bottom:0}
+.cust-row-l{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.cust-row-l svg{opacity:.68}
+.cust-row-r{display:inline-flex;align-items:center;gap:6px;color:var(--ui-muted);font-size:15px;white-space:nowrap}
+.cust-slider-row{padding:12px 16px;border-bottom:.5px solid var(--ui-divider)}
+.cust-slider-row:last-child{border-bottom:0}
+.cust-slider-lbl{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--ui-muted);margin-bottom:6px;text-transform:uppercase}
+.cust-switch{
+  position:relative;width:50px;height:30px;border-radius:999px;
+  background:rgba(128,128,128,.34);flex:none;
+  overflow:hidden;border:0;padding:0;background-clip:padding-box;
+  transition:background-color 180ms ease;
+}
+.cust-switch::after{
+  content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:999px;
+  background:#FFFFFF;box-shadow:0 2px 5px rgba(0,0,0,.22);
+  transform:translate3d(0,0,0);
+  transition:transform 200ms var(--ease-out);
+}
+.cust-switch.on{background:#34C759}
+.cust-switch.on::after{transform:translate3d(20px,0,0)}
+.cust-reset{
+  display:block;width:calc(100% - 32px);margin:4px 16px 0;height:48px;
+  border-radius:20px;background:var(--sheet-card-bg);
+  color:#FF453A;font-size:15.5px;font-weight:600;
+}
+
+/* Folha Fonte */
+#fontSheet{z-index:150;background:var(--sheet-grouped-bg)}
+.font-list{margin:6px 16px 24px;border-radius:20px;background:var(--sheet-card-bg);overflow:hidden}
+.font-row{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 16px;border-bottom:.5px solid var(--ui-divider);text-align:left;font-size:16.5px;
+}
+.font-row:last-child{border-bottom:0}
+
+/* Folha Coleções (opaca, quase tela cheia) */
+#collectionsSheet{z-index:135;background:var(--sheet-grouped-bg)}
+.col-group{margin:6px 16px 16px;border-radius:20px;background:var(--sheet-card-bg);overflow:hidden}
+.col-row{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 16px;border-bottom:.5px solid var(--ui-divider);text-align:left;font-size:16px;
+}
+.col-row:last-child{border-bottom:0}
+.col-row-l{display:inline-flex;align-items:center;gap:12px;min-width:0;flex:1}
+.col-row-l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.col-row-r{display:inline-flex;align-items:center;gap:8px;color:var(--ui-muted);font-size:14.5px;font-variant-numeric:tabular-nums;flex:none}
+.col-edit-actions{display:inline-flex;align-items:center;gap:6px}
+.col-edit-actions button{padding:5px 10px;border-radius:8px;font-size:13px;font-weight:600;background:var(--ui-surface)}
+.col-edit-actions button.danger{color:#FF453A}
+.col-new-btn{
+  display:flex;align-items:center;gap:10px;width:calc(100% - 32px);margin:4px 16px 16px;
+  padding:14px 16px;border-radius:20px;background:var(--sheet-card-bg);
+  color:#0A84FF;font-size:16px;font-weight:600;text-align:left;
+}
+
+/* Buscar no Livro */
+#searchSheet{z-index:140;background:#F8F7F4;color:#111111}
+html[data-ui="dark"] #searchSheet{background:#1C1C1E;color:#F5F5F7}
+.search-results{padding:4px 16px 12px}
+.search-sec-hdr{display:flex;align-items:center;justify-content:space-between;padding:8px 0 6px;font-size:13px;font-weight:700;color:var(--ui-muted)}
+.search-sec-hdr button{color:#0A84FF;font-size:13px;font-weight:600}
+.search-row{
+  width:100%;display:flex;flex-direction:column;gap:4px;text-align:left;
+  padding:12px 10px;border-radius:12px;border-bottom:.5px solid var(--ui-divider);
+}
+.search-row .sr-top{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--ui-muted)}
+.search-row .sr-txt{font-size:14.5px;line-height:1.4}
+.search-row mark{background:rgba(255,214,10,.45);color:inherit;border-radius:3px;padding:0 2px}
+.search-loading{display:flex;align-items:center;justify-content:center;gap:10px;padding:42px 24px;color:var(--ui-muted);font-size:15px}
+.spinner{
+  width:18px;height:18px;border-radius:999px;
+  border:2px solid var(--ui-divider);border-top-color:currentColor;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.search-dock{
+  position:fixed;
+  left:12px;right:12px;
+  bottom:calc(var(--sab) + 12px);
+  display:flex;align-items:center;gap:10px;
+  z-index:145;
+  transform:translate3d(0,0,0);
+}
+.search-capsule{
+  flex:1;min-width:0;height:46px;border-radius:999px;
+  display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;
+}
+.search-capsule input{flex:1;min-width:0;font-size:16px;color:var(--glass-fg);background:transparent}
+.search-capsule input::placeholder{color:var(--ui-muted)}
+.search-clear{
+  width:24px;height:24px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--ui-surface);color:var(--glass-fg);flex:none;
+}
+
+/* Modal Liquid Glass customizado (substitui prompt/confirm nativos) */
+#modalBackdrop{
+  position:fixed;inset:0;z-index:210;
+  background:rgba(0,0,0,.38);
+  display:flex;align-items:center;justify-content:center;
+  padding:20px;
+  opacity:0;pointer-events:none;
+  transition:opacity 180ms ease;
+}
+#modalBackdrop.open{opacity:1;pointer-events:auto}
+#appModal{
+  width:100%;max-width:320px;
+  border-radius:26px;
+  padding:20px 18px 14px;
+  transform:scale(.94);
+  transition:transform 200ms var(--ease-out);
+}
+#modalBackdrop.open #appModal{transform:scale(1)}
+#modalTitle{font-size:17px;font-weight:700;text-align:center;margin:0 0 6px}
+#modalMsg{font-size:13.5px;color:var(--ui-muted);text-align:center;margin:0 0 14px;line-height:1.4}
+#modalInput{
+  width:100%;height:42px;border-radius:14px;
+  background:var(--ui-surface);color:var(--glass-fg);
+  padding:0 14px;font-size:15.5px;margin-bottom:14px;
+}
+#modalChips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#modalChips button{padding:6px 12px;border-radius:999px;background:var(--ui-surface);font-size:13px;font-weight:500}
+.modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modal-actions button{height:42px;border-radius:14px;font-size:15px;font-weight:600;background:var(--ui-surface);color:var(--glass-fg)}
+.modal-actions button.primary{background:#0A84FF;color:#FFFFFF}
+.modal-actions button.danger{background:#FF453A;color:#FFFFFF}
+
+/* Hover apenas em dispositivos com mouse real (evita :hover grudado no Safari iOS) */
+@media (hover: hover) and (pointer: fine){
+  .pop-item:hover{background:var(--ui-surface)}
+  .toc-row:hover{background:var(--ui-surface)}
+  .book-more:hover{background:var(--ui-surface)}
+  .opt-cap button:hover{background:rgba(128,128,128,.14)}
+  .opt-customize:hover{opacity:.88}
+  .search-row:hover{background:var(--ui-surface)}
+  .col-row:hover,.font-row:hover{background:var(--ui-surface)}
+}
+#options:not(.open),.solid-sheet:not(.open){visibility:hidden;box-shadow:none}
+#options{transition:transform 330ms var(--ease-out),visibility 330ms}.solid-sheet{transition:transform 300ms var(--ease-out),visibility 300ms}
+html:has(body.reading),body.reading{background:var(--bg)!important}
+#guide{z-index:35}#guide[hidden]{display:none!important}
+#reader:not(.show-ui) #returnBtn{width:32px;height:32px;left:12px;bottom:calc(var(--sab) + 4px)}
+.theme-card[data-theme="Original"]{background:#FFFFFF!important}.theme-card[data-theme="Original"] b{color:#111!important}.theme-card[data-theme="Original"] span{color:#111!important}
+.theme-card[data-theme="Silencioso"]{background:#4C4C50!important}.theme-card[data-theme="Silencioso"] b{color:#BDBDC2!important}.theme-card[data-theme="Silencioso"] span{color:#E5E5EA!important}
+.theme-card[data-theme="Papel"]{background:#EAEAEF!important}.theme-card[data-theme="Papel"] b{color:#1C1C1E!important}.theme-card[data-theme="Papel"] span{color:#1C1C1E!important}
+.theme-card[data-theme="Negrito"]{background:#FFFFFF!important}.theme-card[data-theme="Negrito"] b{color:#000!important}.theme-card[data-theme="Negrito"] span{color:#000!important}
+.theme-card[data-theme="Relaxante"]{background:#E6D9C2!important}.theme-card[data-theme="Relaxante"] b{color:#382F24!important}.theme-card[data-theme="Relaxante"] span{color:#382F24!important}
+.theme-card[data-theme="Foco"]{background:#FCF6EA!important}.theme-card[data-theme="Foco"] b{color:#1E1C18!important}.theme-card[data-theme="Foco"] span{color:#1E1C18!important}
+.theme-card[data-theme="Negrito"] b{font-weight:700!important}.theme-card.on{border:2.5px solid var(--theme-border)!important;box-shadow:0 0 8px #0003}
+.opt-customize{background:rgba(0,0,0,.07)!important}html[data-ui="dark"] .opt-customize{background:rgba(255,255,255,.14)!important;color:#F5F5F7!important}
+:root,html[data-ui="light"]{--glass-bg:color-mix(in srgb,var(--bg,#fff) 54%,rgba(255,255,255,0));--glass-blur:blur(26px) saturate(195%) brightness(1.05);--glass-shadow:inset 0 1px .5px rgba(255,255,255,.92),inset 1px 0 .5px rgba(255,255,255,.42),inset 0 -.5px .5px rgba(255,255,255,.22),inset 0 0 0 .5px rgba(0,0,0,.08),0 14px 36px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.06);--glass-sheen:radial-gradient(120% 80% at 24% 0%,rgba(255,255,255,.45) 0%,rgba(255,255,255,.06) 45%,rgba(255,255,255,0) 70%)}
+html[data-ui="dark"]{--glass-bg:rgba(44,44,48,.58);--glass-blur:blur(26px) saturate(185%) brightness(1.02);--glass-shadow:inset 0 1px .5px rgba(255,255,255,.34),inset 1px 0 .5px rgba(255,255,255,.16),inset 0 -.5px .5px rgba(255,255,255,.06),inset 0 0 0 .5px rgba(255,255,255,.14),0 16px 40px rgba(0,0,0,.46);--glass-sheen:radial-gradient(120% 80% at 24% 0%,rgba(255,255,255,.16) 0%,rgba(255,255,255,.02) 48%,rgba(255,255,255,0) 74%)}
+.pop-shortcut{background:none!important}.pop-shortcuts{border-bottom:.5px solid var(--ui-divider);margin-bottom:4px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:22px;border-radius:999px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.28);transition:transform .2s}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.18,1.24);background:rgba(255,255,255,.2);border:.75px solid rgba(255,255,255,.88)}
+#collectionsSheet{height:88dvh!important}#toast{top:calc(var(--sat) + 60px)!important;bottom:auto!important}
+.cust-preview{padding:0 22px!important;overflow:hidden;box-sizing:border-box}.cust-preview *{margin-left:0!important;transform:none!important}
+#vscroll{z-index:60}#scrollHeader,#scrollFooter{z-index:40}
+#scroll{overflow-anchor:none;will-change:auto!important}
+.page-host{bottom:calc(var(--sab) + 78px)!important}
+#returnBtn.faded{opacity:0;pointer-events:none}#reader.show-ui #returnBtn.faded{opacity:1;pointer-events:auto}
+html[data-ui="dark"] .opt-cap{background:rgba(255,255,255,.14)!important}
+#collectionsSheet{top:auto!important;bottom:0!important;border-radius:28px 28px 0 0}
+#collectionsSheet .col-group{background:transparent;margin:0 20px;border-radius:0}
+#collectionsSheet .col-row{border-bottom:.5px solid var(--ui-divider)}
+.search-peek{margin:28px 8px 0;font:17px/1.6 ui-serif,serif;opacity:.22;pointer-events:none}
+html[data-ui="dark"] #light{background:rgba(255,255,255,.22);height:6px;border-radius:999px}
+</style>
+</head>
+<body>
+
+<!-- ==================== BIBLIOTECA ==================== -->
+<main id="lib">
+  <div class="lib-top">
+    <div class="lib-top-left">
+      <button id="collectionsBtn" class="glass-btn lib-pill-btn" type="button" aria-label="Coleções">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span id="collectionsLbl">Coleções</span>
+      </button>
+    </div>
+    <div class="lib-top-right">
+      <button id="add" class="glass-btn glass-circle" type="button" aria-label="Adicionar livro">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button id="libMenuBtn" class="glass-btn glass-circle" type="button" aria-label="Opções da Biblioteca">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <h1 id="libTitle" class="lib-title">Biblioteca</h1>
+  <p id="libSub" class="lib-sub" hidden></p>
+
+  <div id="libSearchWrap" class="glass lib-search-bar" hidden>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="libSearchInput" type="search" placeholder="Buscar por título ou autoria…" aria-label="Buscar na Biblioteca">
+  </div>
+
+  <div id="libSelBar" class="lib-sel-bar" hidden>
+    <span id="libSelCount">0 selecionados</span>
+    <div style="display:flex;gap:8px">
+      <button id="libSelDelete" type="button">Remover</button>
+      <button id="libSelDone" class="neutral" type="button">Concluir</button>
+    </div>
+  </div>
+
+  <p id="empty">Toque em + para adicionar um EPUB.</p>
+  <div id="homeView" hidden></div>
+  <div id="grid"></div>
+  <input id="file" type="file" accept=".epub,application/epub+zip" multiple hidden>
+</main>
+
+<nav id="tabbar" class="glass" aria-label="Navegação principal">
+  <button id="tabHome" type="button">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+    <span>Início</span>
+  </button>
+  <button id="tabLib" class="active" type="button">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    <span>Biblioteca</span>
+  </button>
+  <button id="tabSearch" type="button">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span>Buscar</span>
+  </button>
+</nav>
+
+<!-- ==================== LEITOR ==================== -->
+<section id="reader" class="hidden-view" aria-label="Leitor">
+  <div id="stage"></div>
+  <div id="scroll" hidden></div>
+  <div id="scrollFadeTop" class="scroll-fade-top" hidden></div>
+  <div id="scrollFadeBot" class="scroll-fade-bot" hidden></div>
+  <div id="scrollHeader" hidden></div>
+  <div id="scrollFooter" hidden></div>
+  <div id="vscroll" aria-hidden="true"><div id="vthumb"></div></div>
+  <div id="vpill" class="glass" aria-hidden="true"></div>
+
+  <div id="guide" hidden>
+    <div id="guideTop"></div>
+    <div id="guideBand"></div>
+    <div id="guideBot"></div>
+  </div>
+
+  <div id="rTop">
+    <button id="close" class="glass-btn glass-circle" type="button" aria-label="Fechar livro">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div id="remPill" class="glass rem-pill"></div>
+    <button id="bookmarkBtn" class="glass-btn glass-circle" type="button" aria-label="Marcador">
+      <svg id="bookmarkIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+    </button>
+  </div>
+
+  <div id="rBot">
+    <div style="width:44px;flex:none"></div>
+    <div id="scrubberWrap" class="glass">
+      <input id="bar" class="ios-slider" type="range" min="0" max="1" step="0.001" aria-label="Posição no livro">
+      <div id="scrubberInfo"></div>
+    </div>
+    <button id="menu" class="glass-btn glass-circle" type="button" aria-label="Menu de leitura">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+    </button>
+  </div>
+
+  <button id="returnBtn" class="glass-btn glass-circle" type="button" hidden aria-label="Voltar à posição anterior">↩</button>
+  <div id="scrubberBubble" class="glass"></div>
+</section>
+
+<!-- ==================== POPOVERS ==================== -->
+<div id="libMenuPop" class="glass popover" role="menu" aria-label="Opções da Biblioteca"></div>
+<div id="collectionsPop" class="glass popover origin-top-left" role="menu" aria-label="Coleções"></div>
+<div id="bookPop" class="glass popover" role="menu" aria-label="Opções do livro"></div>
+<div id="readerPop" class="glass popover origin-bottom-right" role="menu" aria-label="Menu de leitura"></div>
+<div id="turnPop" class="glass popover" role="menu" aria-label="Transição de página"></div>
+<div id="appearPop" class="glass popover" role="menu" aria-label="Aparência"></div>
+<div id="colsPop" class="glass popover" role="menu" aria-label="Colunas"></div>
+
+<!-- ==================== TEMAS E AJUSTES ==================== -->
+<div id="sheetBackdrop"></div>
+<div id="options" class="glass" role="dialog" aria-label="Temas e Ajustes">
+  <div id="optDrag" class="opt-drag">
+    <button id="optClose" class="opt-x pressable" type="button" aria-label="Fechar Temas e Ajustes">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="opt-title">Temas e Ajustes</div>
+  </div>
+
+  <div class="opt-capsules">
+    <div class="opt-cap">
+      <button id="smaller" type="button" aria-label="Diminuir fonte" style="font-size:15px">A</button>
+      <button id="bigger" type="button" aria-label="Aumentar fonte" style="font-size:21px">A</button>
+    </div>
+    <div class="opt-cap">
+      <button id="turnBtn" type="button" aria-label="Virar página">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h10l4 4v12.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M14 3v5h5"/><path d="M9 15c1.5-2 4.5-2 6 0"/></svg>
+      </button>
+      <button id="appearBtn" type="button" aria-label="Aparência">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="opt-light">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <div class="ios-slider-wrap">
+      <input id="light" class="ios-slider" type="range" min="0.38" max="1" step="0.02" aria-label="Brilho">
+    </div>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1.5v2.2M12 20.3v2.2M1.5 12h2.2M20.3 12h2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  </div>
+
+  <div id="themes"></div>
+
+  <button id="customizeBtn" class="opt-customize pressable" type="button">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+    <span>Personalizar</span>
+  </button>
+</div>
+
+<!-- ==================== ÍNDICE (OPACO, 3 ABAS) ==================== -->
+<div id="toc" class="solid-sheet" role="dialog" aria-label="Índice">
+  <div class="solid-hdr">
+    <button id="tocClose" class="solid-hdr-btn" type="button" aria-label="Fechar Índice">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="solid-hdr-mid">
+      <strong id="tocTitle">Livro</strong>
+      <small id="tocPageLbl">Página 1 de 1</small>
+    </div>
+    <div class="solid-hdr-spacer"></div>
+  </div>
+  <div class="seg-wrap">
+    <div id="tocSeg" class="seg" role="tablist">
+      <div id="tocSegInd" class="seg-ind"></div>
+      <button type="button" role="tab" data-tab="chapters">Capítulos</button>
+      <button type="button" role="tab" data-tab="bookmarks">Marcadores</button>
+      <button type="button" role="tab" data-tab="highlights">Destaques</button>
+    </div>
+  </div>
+  <div id="tocList" class="solid-body"></div>
+</div>
+
+<!-- ==================== COLEÇÕES (OPACA, QUASE TELA CHEIA) ==================== -->
+<div id="collectionsSheet" class="solid-sheet near-full" role="dialog" aria-label="Coleções">
+  <div class="solid-hdr">
+    <button id="colEditBtn" class="solid-hdr-btn" style="width:auto;padding:0 14px;font-size:14px;font-weight:600" type="button">Editar</button>
+    <div class="solid-hdr-mid"><strong>Coleções</strong></div>
+    <button id="colCloseBtn" class="solid-hdr-btn" type="button" aria-label="Fechar Coleções">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div id="colBody" class="solid-body"></div>
+</div>
+
+<!-- ==================== PERSONALIZAR TEMA ==================== -->
+<div id="customize" class="solid-sheet" role="dialog" aria-label="Personalizar Tema">
+  <div class="cust-top-zone">
+    <div class="solid-hdr">
+      <button id="custClose" class="solid-hdr-btn" type="button" aria-label="Cancelar personalização">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <div class="solid-hdr-mid"><strong>Personalizar Tema</strong></div>
+      <button id="custApply" class="solid-hdr-btn confirm" type="button" aria-label="Confirmar tema">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      </button>
+    </div>
+    <div id="custPreview" class="cust-preview">
+      <div class="cust-preview-aa">Aa</div>
+      <p id="custPreviewP" class="cust-preview-p"></p>
+    </div>
+  </div>
+  <div class="solid-body cust-body-grouped">
+    <div class="cust-group">
+      <button id="custFontBtn" class="cust-row" type="button" aria-label="Fonte">
+        <span class="cust-row-l">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+          <span>Fonte</span>
+        </span>
+        <span class="cust-row-r"><span id="custFontVal">Original</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+      </button>
+      <div class="cust-row">
+        <span class="cust-row-l">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg>
+          <span>Texto em Negrito</span>
+        </span>
+        <button id="custBold" class="cust-switch" type="button" role="switch" aria-checked="false" aria-label="Texto em Negrito"></button>
+      </div>
+    </div>
+
+    <div style="font-size:13px;font-weight:600;opacity:.55;padding:6px 16px">Opções de Acessibilidade e Layout</div>
+    <div class="cust-group">
+      <div class="cust-row">
+        <span class="cust-row-l">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          <span>Personalizar</span>
+        </span>
+        <button id="custAccessToggle" class="cust-switch" type="button" role="switch" aria-checked="false" aria-label="Personalizar acessibilidade e layout"></button>
+      </div>
+      <div id="custSliders" hidden>
+        <div class="cust-slider-row">
+          <div class="cust-slider-lbl"><span>ENTRELINHA</span><span id="custLhVal">1.55</span></div>
+          <input id="custLh" class="ios-slider" type="range" min="1.00" max="2.40" step="0.05" aria-label="Entrelinha">
+        </div>
+        <div class="cust-slider-row">
+          <div class="cust-slider-lbl"><span>ESPAÇAMENTO DE CARACTERES</span><span id="custCsVal">0%</span></div>
+          <input id="custCs" class="ios-slider" type="range" min="-5" max="25" step="1" aria-label="Espaçamento de caracteres">
+        </div>
+        <div class="cust-slider-row">
+          <div class="cust-slider-lbl"><span>ESPAÇO ENTRE PALAVRAS</span><span id="custWsVal">0%</span></div>
+          <input id="custWs" class="ios-slider" type="range" min="0" max="30" step="1" aria-label="Espaço entre palavras">
+        </div>
+        <div class="cust-slider-row">
+          <div class="cust-slider-lbl"><span>MARGENS</span><span id="custMgVal">0%</span></div>
+          <input id="custMg" class="ios-slider" type="range" min="-10" max="30" step="2" aria-label="Margens">
+        </div>
+      </div>
+    </div>
+
+    <div class="cust-group">
+      <button id="custColsBtn" class="cust-row" type="button" aria-label="Colunas">
+        <span class="cust-row-l">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/></svg>
+          <span>Colunas</span>
+        </span>
+        <span class="cust-row-r"><span id="custColsVal">Definir Automaticamente</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+      </button>
+      <div class="cust-row">
+        <span class="cust-row-l">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          <span>Justificar o Texto</span>
+        </span>
+        <button id="custJustify" class="cust-switch" type="button" role="switch" aria-checked="false" aria-label="Justificar o Texto"></button>
+      </div>
+    </div>
+
+    <button id="custReset" class="cust-reset pressable" type="button">Redefinir Tema</button>
+  </div>
+</div>
+
+<!-- ==================== SELETOR DE FONTE ==================== -->
+<div id="fontSheet" class="solid-sheet near-full" role="dialog" aria-label="Fonte">
+  <div class="solid-hdr">
+    <button id="fontCloseBtn" class="solid-hdr-btn" type="button" aria-label="Voltar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <div class="solid-hdr-mid"><strong>Fonte</strong></div>
+    <div class="solid-hdr-spacer"></div>
+  </div>
+  <div id="fontListBody" class="solid-body"></div>
+</div>
+
+<!-- ==================== BUSCAR NO LIVRO ==================== -->
+<div id="searchSheet" class="solid-sheet" role="dialog" aria-label="Buscar no Livro">
+  <div class="solid-hdr">
+    <div class="solid-hdr-mid" style="text-align:left"><strong>Buscar no Livro</strong></div>
+  </div>
+  <div id="searchBody" class="solid-body" style="padding-bottom:calc(var(--sab) + 84px)">
+    <div id="searchResults" class="search-results"></div>
+  </div>
+  <div id="searchDock" class="search-dock">
+    <div class="glass search-capsule">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="searchInput" type="search" placeholder="Neste livro" aria-label="Buscar texto no livro" autocomplete="off" autocorrect="off" spellcheck="false">
+      <button id="searchClearBtn" class="search-clear" type="button" hidden aria-label="Limpar busca">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <button id="searchClose" class="glass-btn glass-circle" type="button" aria-label="Fechar busca">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ==================== MODAL CUSTOMIZADO ==================== -->
+<div id="modalBackdrop" role="dialog" aria-modal="true" hidden>
+  <div id="appModal" class="glass">
+    <h3 id="modalTitle"></h3>
+    <p id="modalMsg" hidden></p>
+    <div id="modalChips" hidden></div>
+    <input id="modalInput" type="text" hidden autocomplete="off">
+    <div class="modal-actions">
+      <button id="modalCancel" type="button">Cancelar</button>
+      <button id="modalOk" class="primary" type="button">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== OVERLAYS ==================== -->
+<div id="dim"></div>
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
+
+<script type="module" src="app.js" nonce="biblioteca"></script>
+</body>
+</html>
