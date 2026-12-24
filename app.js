@@ -68,7 +68,14 @@ const db = async (mode, fn) => {
   })
 }
 // ArrayBuffer em vez de Blob: o Safari pode perder um Blob regravado no IndexedDB
-const saveBook = async b => {
+let pendBook, pendT
+const flushBook = () => { clearTimeout(pendT); if (pendBook) writeBook(pendBook); pendBook = null }
+const saveBook = b => {
+  if (!document.body.classList.contains('reading')) return writeBook(b)
+  clearTimeout(pendT); pendBook = b; pendT = setTimeout(flushBook, 2000)
+  return Promise.resolve()
+}
+const writeBook = async b => {
   if (b.file instanceof Blob) b.file = await b.file.arrayBuffer()
   return db('readwrite', s => s.put(b))
 }
@@ -1772,7 +1779,6 @@ function runCurlAnim(topLayer, baseLayer, fromP, toP, startY, ms, onCross) {
       const px = fromP.x + (toP.x - fromP.x) * e
       const py = fromP.y + (toP.y - fromP.y) * e
       const g = applyCurlFrame(topLayer, baseLayer, px, py, startY, true)
-      if (!crossed && onCross && g.progress >= 0.5) { crossed = true; onCross() }
       if (k < 1) animRaf = requestAnimationFrame(step)
       else { animRaf = 0; ok() }
     }
@@ -2150,11 +2156,14 @@ function followLink(a, ci) {
   jumpToHref(r.index, decodeURIComponent(href.split('#')[1] || ''))
 }
 function handleTap(x, y) {
+  if (!tradBox.hidden) return hideTrad()
   if (!openPopEl && !optSheet.classList.contains('open')) {
     let n = document.elementFromPoint(x, y)
     while (n?.shadowRoot) { const m = n.shadowRoot.elementFromPoint(x, y); if (!m || m === n) break; n = m }
     const a = n?.closest?.('a[href]')
     if (a) return followLink(a, anchor.chapterIndex)
+    const w = wordAt(x, y)
+    if (w) return translate(w, w)
   }
   if (openPopEl) { closePopovers(); return }
   if (optSheet.classList.contains('open')) { closeOptionsSheet(); return }
@@ -2966,3 +2975,106 @@ scrollBox.addEventListener('click', e => {
 navigator.serviceWorker?.register('sw.js').catch(console.error)
 var lastScroll, idleFill
 scrollBox.addEventListener('scroll', () => { lastScroll = Date.now(); clearTimeout(idleFill); idleFill = setTimeout(fillScroll, 450) }, { passive: true })
+
+// atualização automática
+const stamp = () => Promise.all(['app.js', 'index.html'].map(f => fetch(f, { cache: 'no-cache' }).then(r => r.text()))).then(t => t.join('')).catch(() => null)
+const firstStamp = stamp()
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) return flushBook()
+  if (document.body.classList.contains('reading')) return
+  const a = await firstStamp, b = await stamp()
+  if (a && b && a !== b) location.reload()
+})
+
+// tradução: toque numa palavra, ou segure e arraste para uma frase
+const tradBox = el('div', { id: 'trad', className: 'glass', hidden: true })
+const marks = el('div', { id: 'marks' })
+document.body.append(marks, tradBox)
+function hideTrad() { tradBox.hidden = true; marks.replaceChildren() }
+function wordAt(x, y) {
+  let n = document.elementFromPoint(x, y)
+  while (n?.shadowRoot) { const m = n.shadowRoot.elementFromPoint(x, y); if (!m || m === n) break; n = m }
+  const block = n?.closest?.('p,li,h1,h2,h3,h4,blockquote,div')
+  if (!block || block.classList.contains('c') || !block.closest('.c')) return
+  const walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), r = document.createRange()
+  for (let t; (t = walk.nextNode());) for (const m of t.data.matchAll(/[\p{L}\p{N}’'-]+/gu)) {
+    r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length)
+    if ([...r.getClientRects()].some(c => x >= c.left && x <= c.right && y >= c.top - 3 && y <= c.bottom + 3)) return { t, s: m.index, e: m.index + m[0].length, block }
+  }
+}
+function rangeOf(a, b) {
+  const one = w => { const r = document.createRange(); r.setStart(w.t, w.s); r.setEnd(w.t, w.e); return r }
+  const ra = one(a), rb = one(b)
+  if (ra.compareBoundaryPoints(Range.START_TO_START, rb) > 0) [a, b] = [b, a]
+  const r = document.createRange(); r.setStart(a.t, a.s); r.setEnd(b.t, b.e)
+  return r
+}
+function mark(r) {
+  marks.replaceChildren(...[...r.getClientRects()].map(c => el('i', { style: `left:${c.left}px;top:${c.top}px;width:${c.width}px;height:${c.height}px` })))
+}
+const tradCache = new Map()
+let tradSeq = 0
+async function translate(a, b) {
+  const r = rangeOf(a, b), text = r.toString().trim(), context = a.block.textContent.trim().slice(0, 600)
+  mark(r)
+  const c = r.getBoundingClientRect()
+  tradBox.hidden = false
+  tradBox.style.top = c.top > 170 ? '' : `${c.bottom + 10}px`
+  tradBox.style.bottom = c.top > 170 ? `${innerHeight - c.top + 10}px` : ''
+  tradBox.textContent = '…'
+  const seq = ++tradSeq, id = text + '|' + context
+  const out = t => { if (seq === tradSeq) tradBox.textContent = t }
+  if (tradCache.has(id)) return out(tradCache.get(id))
+  let key = localStorage.getItem('gemKey')
+  if (!key) {
+    key = (await openModalPrompt({ title: 'Chave do Gemini', msg: 'Cole sua chave do Google AI Studio. Ela fica só neste aparelho.', placeholder: 'Chave', okLabel: 'Salvar' }))?.trim()
+    if (!key) return hideTrad()
+    localStorage.setItem('gemKey', key)
+  }
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ parts: [{ text: `Traduza para o português do Brasil somente o trecho "${text}", no sentido que ele tem neste contexto: "${context}". Se for parte de uma expressão, traduza a expressão. Responda só com a tradução.` }] }] }),
+    })
+    if (res.status === 429) return out('Limite grátis atingido. Tente daqui a pouco.')
+    if (res.status === 400 || res.status === 403) { localStorage.removeItem('gemKey'); return out('A chave foi recusada. Toque na palavra de novo para colar outra.') }
+    const t = (await res.json()).candidates?.[0]?.content?.parts?.map(p => p.text).join('').trim()
+    if (!t) return out('Não consegui traduzir.')
+    tradCache.set(id, t); out(t)
+  } catch { out('Sem internet para traduzir.') }
+}
+let hold, from, to, downAt
+addEventListener('pointerdown', e => {
+  if (!book || !document.body.classList.contains('reading') || !e.composedPath().some(n => n === stage || n === scrollBox)) return
+  downAt = { x: e.clientX, y: e.clientY }
+  hold = setTimeout(() => {
+    from = to = wordAt(downAt.x, downAt.y)
+    if (from) { gesture = null; mark(rangeOf(from, to)) }
+  }, 350)
+}, true)
+addEventListener('pointermove', e => {
+  if (from) {
+    e.stopPropagation()
+    const w = wordAt(e.clientX, e.clientY)
+    if (w && w.block === from.block) { to = w; mark(rangeOf(from, to)) }
+  } else if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 8) clearTimeout(hold)
+}, true)
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
+  clearTimeout(hold); downAt = null
+  if (!from) return
+  e.stopPropagation()
+  const a = from, b = to
+  from = to = null
+  if (type === 'pointerup') { translate(a, b); skipClick = Date.now() } else hideTrad()
+}, true)
+let skipClick = 0
+addEventListener('click', e => { if (Date.now() - skipClick < 400) { e.stopPropagation(); e.preventDefault() } }, true)
+addEventListener('touchmove', e => { if (from) e.preventDefault() }, { passive: false, capture: true })
+scrollBox.addEventListener('click', e => {
+  if (e.composedPath().some(n => n.localName === 'a')) return
+  if (!tradBox.hidden) { e.stopPropagation(); return hideTrad() }
+  const w = wordAt(e.clientX, e.clientY)
+  if (w) { e.stopPropagation(); translate(w, w) }
+})
+scrollBox.addEventListener('scroll', () => { if (!from) hideTrad() }, { passive: true })
