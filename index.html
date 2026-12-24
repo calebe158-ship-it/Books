@@ -1988,6 +1988,13 @@ html[data-ui="dark"] .tm-pop .tm-bot{
 #returnBtn{position:static!important;flex:none;width:40px;height:40px;padding:0!important;border-radius:20px;display:grid;place-items:center;opacity:1!important;pointer-events:auto!important;color:var(--fg)}
 #returnBtn[hidden]{display:none!important}
 .popover{background:var(--glass-bg)!important;-webkit-backdrop-filter:blur(28px) saturate(180%)!important;backdrop-filter:blur(28px) saturate(180%)!important;border:.5px solid rgba(255,255,255,.45)!important}
+#reader,#reader *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+#reader:not(.show-ui) :is(#rTop,#rBot){visibility:hidden}
+html.ios-full,html.ios-full body,html.ios-full body.reading{height:var(--full)!important;min-height:var(--full)!important}
+html.ios-full #reader{height:var(--full)!important;bottom:auto!important}
+html.ios-full #tabbar{translate:0 calc(var(--full) - 100dvh)}
+.page-host{bottom:calc(var(--sab) + 56px)!important}
+#returnBtn{width:44px;height:44px}
 </style>
 </head>
 <body>
@@ -4499,6 +4506,7 @@ async function prepareAdjacent(d) {
 }
 
 function finishTurn(swap) {
+  pendingSwap = null
   if (swap) {
     if (typeof hideTrad === 'function') hideTrad()
     ;[curLayer, nxtLayer] = [nxtLayer, curLayer]
@@ -4937,7 +4945,7 @@ stage.addEventListener('pointerdown', e => {
   // Permite interromper animação em andamento e assumir o dedo!
   if (animRaf) {
     cancelAnim()
-    finishTurn(false)
+    finishTurn(pendingSwap ?? true)
   }
   if (busy) return
   const curlCfg = makeCurlConfig(e.clientY, H)
@@ -5031,13 +5039,14 @@ async function endGesture(e) {
     const prog = clamp(-g.dir * dx / W)
     const commit = e.type === 'pointerup' && (prog > 0.30 || speedInDir > 0.38)
     const dur = Math.round(clamp(320 - Math.abs(g.vx) * 90, 210, 320))
-    if (commit) commitAnchorFromLayer(nxtLayer)
+    pendingSwap = commit
     await runSlideAnim(g.dir, prog, commit ? 1 : 0, dur)
     finishTurn(commit)
   } else {
     const cy = g.curlCfg.cy
     const prog = g.dir > 0 ? clamp((W - g.x) / (1.2 * W)) : clamp(g.x / (1.2 * W))
-    const commit = e.type === 'pointerup' && (prog > 0.35 || speedInDir > 0.45)
+    const commit = e.type === 'pointerup' && speedInDir > -0.2 && (-g.dir * dx > W * 0.18 || speedInDir > 0.2)
+    pendingSwap = commit
     if (g.dir > 0) {
       const dest = commit ? { x: -W, y: cy } : { x: W, y: cy }
       await runCurlAnim(curLayer, nxtLayer, { x: g.x, y: g.y }, dest, g.startY, commit ? 320 : 240, commit ? () => commitAnchorFromLayer(nxtLayer) : null, g.curlCfg)
@@ -6699,7 +6708,53 @@ for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { swX 
 // barra lateral do modo Rolar
 scrollBox.addEventListener('scroll', () => { showVScroll(); requestAnimationFrame(() => updateVThumb(scrollBox)) }, { passive: true })
 // Voltar fica dentro da barra de controles
-$('#scrubberWrap').before($('#returnBtn'))
+$('#rBot').firstElementChild.append($('#returnBtn'))
+
+var pendingSwap = null
+// tela inteira no app instalado do iPhone
+function fillScreen() {
+  const full = navigator.standalone && matchMedia('(orientation: portrait)').matches ? screen.height : 0
+  document.documentElement.classList.toggle('ios-full', !!full)
+  document.documentElement.style.setProperty('--full', full + 'px')
+}
+fillScreen(); addEventListener('resize', fillScreen)
+// segurar e arrastar: traduz direto, sem virar a página
+let lpT, lpA, lpB, lpDown, lpDone = 0
+const isReading = () => book && document.body.classList.contains('reading')
+document.addEventListener('selectstart', e => { if (isReading()) e.preventDefault() }, true)
+addEventListener('pointerdown', e => {
+  clearTimeout(lpT); lpA = lpB = null
+  if (!isReading() || openPopEl || !e.composedPath().some(n => n === stage || n === scrollBox)) return
+  lpDown = { x: e.clientX, y: e.clientY }
+  lpT = setTimeout(() => {
+    const w = wordAt(lpDown.x, lpDown.y)
+    if (!w) return
+    hideTrad(); gesture = null; lpA = lpB = w; mark(rangeOf(w, w))
+  }, 280)
+}, true)
+addEventListener('pointermove', e => {
+  if (!lpA) { if (lpDown && Math.hypot(e.clientX - lpDown.x, e.clientY - lpDown.y) > 9) clearTimeout(lpT); return }
+  e.stopPropagation()
+  const w = wordAt(e.clientX, e.clientY)
+  if (w) { lpB = w; mark(rangeOf(lpA, lpB)) }
+}, true)
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
+  clearTimeout(lpT); lpDown = null
+  if (!lpA) return
+  e.stopPropagation()
+  const a = lpA, b = lpB, range = rangeOf(a, b), text = range.toString().trim()
+  lpA = lpB = null; lpDone = Date.now(); marks.replaceChildren()
+  if (type !== 'pointerup') return
+  const block = a.block === b.block ? a.block : null
+  runGeminiTranslation({
+    text, block, sentence: extractSentence(a.block.textContent, text),
+    startOff: block ? blockOffsetOf(block, range.startContainer, range.startOffset) : null,
+    endOff: block ? blockOffsetOf(block, range.endContainer, range.endOffset) : null,
+    anchorRect: range.getBoundingClientRect(), forcePhraseCard: /\s/.test(text),
+  })
+}, true)
+addEventListener('click', e => { if (Date.now() - lpDone < 450) { e.stopPropagation(); e.preventDefault() } }, true)
+addEventListener('touchmove', e => { if (lpA) e.preventDefault() }, { passive: false, capture: true })
 </script>
 </body>
 </html>
